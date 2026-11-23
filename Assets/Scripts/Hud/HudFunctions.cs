@@ -1528,10 +1528,6 @@ public static class HudFunctions
                 }
             }
         }
-
-        
-
-
     }
 
     //This displays the intercept point

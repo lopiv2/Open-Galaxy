@@ -33,8 +33,24 @@ public class Hud : MonoBehaviour
     [HideInInspector] public Image crosshairLockedImage;
     [HideInInspector] public Text autoaimLabel;
 
+    //Shield status gauge (top-right arc ring + ship silhouette, cached at runtime)
+    [HideInInspector] public Image shieldFrontOutside;
+    [HideInInspector] public Image shieldInsideFront;
+    [HideInInspector] public Image shieldRearOutside;
+    [HideInInspector] public Image shieldInsideRear;
+    [HideInInspector] public Image shipStatusIcon;
+    [HideInInspector] public string shipStatusIconType;
+
+    //Target panel frame (sprite swapped by target relation, cached at runtime)
+    [HideInInspector] public Image targetFrame;
+    [HideInInspector] public string targetFrameRelation;
+
+    //Critical damage edge alert (cached at runtime)
+    [HideInInspector] public CanvasGroup criticalAlert;
+
     //Offscreen target arrow (edge indicator ported from Hud_Old.DisplaySelectionBraces)
     public GameObject arrowTarget;
+    [HideInInspector] public Image arrowTargetImage;
     [HideInInspector] public CanvasGroup arrowCanvasGroup;
     [HideInInspector] public float arrowPreviousRotation;
     [HideInInspector] public float arrowTargetRotation;
@@ -68,6 +84,7 @@ public class Hud : MonoBehaviour
         }
 
         HudFunctions.DisplayShipInfo(this);
+        HudFunctions.DisplayShieldStatus(this);
         HudFunctions.DisplayFrontRadar(this);
         HudFunctions.DisplayTargets(this);
         HudFunctions.DisplayTargetArrow(this);

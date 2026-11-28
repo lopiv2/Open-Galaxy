@@ -198,6 +198,364 @@ public static class HudFunctions
         }
     }
 
+    //This updates the top-right shield gauge: the ship silhouette in the
+    //centre is tinted by hull state, and each shield arc (front pair / rear
+    //pair) is tinted green->yellow->red by its own level and disappears at 0.
+    //The silhouette sprite follows the current ship type (hexagon fallback).
+    public static void DisplayShieldStatus(Hud hud)
+    {
+        if (hud == null || hud.mainShip == null || hud.mainShip.energyManagementSystem == null || Time.timeScale == 0)
+        {
+            return;
+        }
+
+        if (hud.shieldFrontOutside == null)
+        {
+            hud.shieldFrontOutside = FindShieldArc(hud, "ShieldFrontOutside");
+        }
+
+        if (hud.shieldInsideFront == null)
+        {
+            hud.shieldInsideFront = FindShieldArc(hud, "ShieldInsideFront");
+        }
+
+        if (hud.shieldRearOutside == null)
+        {
+            hud.shieldRearOutside = FindShieldArc(hud, "ShieldRearOutside");
+        }
+
+        if (hud.shieldInsideRear == null)
+        {
+            hud.shieldInsideRear = FindShieldArc(hud, "ShieldInsideRear");
+        }
+
+        if (hud.shipStatusIcon == null)
+        {
+            Transform icon = hud.transform.Find("Hud/Shield/ShipIcon");
+
+            if (icon != null)
+            {
+                hud.shipStatusIcon = icon.GetComponent<Image>();
+            }
+        }
+
+        if (hud.shieldFrontOutside == null || hud.shieldInsideFront == null || hud.shieldRearOutside == null || hud.shieldInsideRear == null)
+        {
+            return;
+        }
+
+        UpdateShipStatusIcon(hud);
+
+        float shieldRating = hud.mainShip.shieldRating;
+        float frontLevel = hud.mainShip.energyManagementSystem.frontShieldLevel;
+        float rearLevel = hud.mainShip.energyManagementSystem.rearShieldLevel;
+        float hullLevel = hud.mainShip.energyManagementSystem.hullLevel;
+        float hullRating = hud.mainShip.hullRating;
+        bool shieldCritical = false;
+
+        if (shieldRating > 0f)
+        {
+            float halfRating = Mathf.Max(shieldRating / 2f, 1f);
+            float frontFraction = Mathf.Clamp01(frontLevel / halfRating);
+            float rearFraction = Mathf.Clamp01(rearLevel / halfRating);
+
+            TintShieldArc(hud.shieldFrontOutside, frontFraction);
+            TintShieldArc(hud.shieldInsideFront, frontFraction);
+            TintShieldArc(hud.shieldRearOutside, rearFraction);
+            TintShieldArc(hud.shieldInsideRear, rearFraction);
+
+            shieldCritical = frontFraction < 0.25f || rearFraction < 0.25f;
+        }
+        else
+        {
+            TintShieldArc(hud.shieldFrontOutside, 0f);
+            TintShieldArc(hud.shieldInsideFront, 0f);
+            TintShieldArc(hud.shieldRearOutside, 0f);
+            TintShieldArc(hud.shieldInsideRear, 0f);
+        }
+
+        if (hud.shipStatusIcon != null)
+        {
+            if (hullRating > 0f)
+            {
+                hud.shipStatusIcon.color = StatusColor(Mathf.Clamp01(hullLevel / hullRating));
+            }
+            else
+            {
+                hud.shipStatusIcon.color = StatusColor(1f);
+            }
+        }
+
+        //Red edge alert while any arc or the hull is critical (<25%).
+        bool hullCritical = hullRating > 0f && hullLevel < hullRating * 0.25f;
+
+        DisplayCriticalAlert(hud, shieldCritical || hullCritical);
+    }
+
+    private static Image FindShieldArc(Hud hud, string arcName)
+    {
+        Transform arc = hud.transform.Find("Hud/Shield/" + arcName);
+
+        if (arc != null)
+        {
+            return arc.GetComponent<Image>();
+        }
+
+        return null;
+    }
+
+    //Loads the silhouette for the current ship type (cached; hexagon fallback).
+    private static void UpdateShipStatusIcon(Hud hud)
+    {
+        if (hud.shipStatusIcon == null || hud.mainShip == null)
+        {
+            return;
+        }
+
+        string shipType = hud.mainShip.type;
+
+        if (shipType == hud.shipStatusIconType)
+        {
+            return;
+        }
+
+        hud.shipStatusIconType = shipType;
+
+        Sprite icon = Resources.Load<Sprite>("Hud/shield/" + ShieldIconName(shipType));
+
+        if (icon == null)
+        {
+            Debug.LogWarning("[Hud] Shield icon not found for ship type '" + shipType + "' (tried 'Hud/shield/" + ShieldIconName(shipType) + "'), keeping fallback.");
+            icon = Resources.Load<Sprite>("Hud/shield/ShieldBase");
+        }
+
+        if (icon != null)
+        {
+            hud.shipStatusIcon.sprite = icon;
+        }
+    }
+
+    //Maps ship type names to the _Shield-* icon basenames (exact case).
+    //Unmapped ships fall back to the hexagon in UpdateShipStatusIcon.
+    private static string ShieldIconName(string shipType)
+    {
+        switch (shipType)
+        {
+            case "xwing": return "_Shield-XWing";
+            case "ywing":
+            case "btl-b_ywing": return "_Shield-YWing";
+            case "bwing": return "_Shield-BWing";
+            case "ewing": return "_Shield-EWing";
+            case "awing": return "_Shield-AWing";
+            case "arc170": return "_Shield-ARC170";
+            case "z95_headhunter": return "_Shield-Z95";
+            case "yt1300": return "_Shield-YT1300";
+            case "n1_starfighter": return "_Shield-N1";
+            case "firespray": return "_Shield-Firespray";
+            case "lambdaclassshuttle": return "_Shield-Lambda";
+            case "skipray_blastboat": return "_Shield-Skipray";
+            case "cloakshape": return "_Shield-Cloakshape";
+            case "v38": return "_Shield-V38";
+            case "vwing": return "_Shield-Vwing";
+            case "tie_fighter": return "_Shield-TIEF";
+            case "tie_interceptor":
+            case "tie_interceptor_181":
+            case "tie_interceptor_royal": return "_Shield-TIEInt";
+            case "tie_bomber":
+            case "tie_heavy_bomber":
+            case "tie_advanced_bomber": return "_Shield-TIEB";
+            case "tie_advanced": return "_Shield-TIEAdv";
+            case "corellian_corvette": return "_Shield-Corvette";
+            case "carrack_cruiser": return "_Shield-Carrack";
+            case "arquitens_light_cruiser_mark1":
+            case "arquitens_light_cruiser_mark2": return "_Shield-Arquitens";
+            default: return "_Shield-" + shipType;
+        }
+    }
+
+    //Green -> yellow -> red by fraction; fully depleted arcs disappear.
+    private static void TintShieldArc(Image arc, float fraction)
+    {
+        if (arc == null)
+        {
+            return;
+        }
+
+        if (fraction <= 0f)
+        {
+            Color hidden = arc.color;
+            hidden.a = 0f;
+            arc.color = hidden;
+            return;
+        }
+
+        Color tinted = StatusColor(fraction);
+        tinted.a = 1f;
+        arc.color = tinted;
+    }
+
+    private static Color StatusColor(float fraction)
+    {
+        Color full = new Color(0.2f, 1f, 0.35f, 1f);
+        Color half = new Color(1f, 0.85f, 0.2f, 1f);
+        Color empty = new Color(1f, 0.15f, 0.1f, 1f);
+
+        if (fraction > 0.5f)
+        {
+            return Color.Lerp(half, full, (fraction - 0.5f) * 2f);
+        }
+
+        return Color.Lerp(empty, half, fraction * 2f);
+    }
+
+    //Pulses the red CriticalAlert vignette (screen edges only). Uses its own
+    //CanvasGroup so it never fights the white damage ScreenFlash.
+    public static void DisplayCriticalAlert(Hud hud, bool critical)
+    {
+        if (hud.criticalAlert == null)
+        {
+            Transform alert = hud.transform.Find("CriticalAlert");
+
+            if (alert != null)
+            {
+                hud.criticalAlert = alert.GetComponent<CanvasGroup>();
+            }
+        }
+
+        if (hud.criticalAlert == null)
+        {
+            return;
+        }
+
+        if (critical == true)
+        {
+            float blink = Mathf.PingPong(Time.unscaledTime * 1.5f, 1f);
+            hud.criticalAlert.alpha = 0.2f + 0.45f * blink;
+        }
+        else
+        {
+            hud.criticalAlert.alpha = 0f;
+        }
+    }
+
+    private static string TargetRelation(Hud hud, string targetAllegiance)
+    {
+        if (string.IsNullOrEmpty(targetAllegiance) == false
+            && hud.mainShip != null
+            && targetAllegiance == hud.mainShip.allegiance)
+        {
+            return "friend";
+        }
+
+        if (hud.mainShip != null
+            && TargetingSystemFunctions.GetHostility(hud.mainShip, targetAllegiance) == true)
+        {
+            return "enemy";
+        }
+
+        return "neutral";
+    }
+
+    private static string lastBraceLog = "";
+    private static string lastArrowLog = "";
+    private static string lastDotLog = "";
+
+    private static void LogTintChange(ref string last, string site, string relation, Color color)
+    {
+        string line = "[Hud] " + site + " relation=" + relation + " color=" + color.ToString();
+
+        if (line != last)
+        {
+            last = line;
+            Debug.Log(line);
+        }
+    }
+    //Relation colour shared by target braces, edge arrow and radar dots:
+    //green friend, red enemy, untouched white neutral.
+    private static Color RelationTintColor(string relation)
+    {
+        if (relation == "friend")
+        {
+            return new Color(0.2f, 1f, 0.35f, 1f);
+        }
+
+        if (relation == "enemy")
+        {
+            return new Color(1f, 0.15f, 0.1f, 1f);
+        }
+
+        return Color.white;
+    }
+
+    //Allegiance of any targetable object (ships, large ships; props are neutral).
+    private static string TargetObjectAllegiance(GameObject target)
+    {
+        if (target == null)
+        {
+            return null;
+        }
+
+        Ship ship = target.GetComponent<Ship>();
+
+        if (ship == null)
+        {
+            ship = target.GetComponentInChildren<Ship>();
+        }
+
+        if (ship != null)
+        {
+            return ship.allegiance;
+        }
+
+        LargeShip largeShip = target.GetComponent<LargeShip>();
+
+        if (largeShip == null)
+        {
+            largeShip = target.GetComponentInChildren<LargeShip>();
+        }
+
+        if (largeShip != null)
+        {
+            return largeShip.allegiance;
+        }
+
+        return null;
+    }
+
+    //Swaps the TargetDisplay frame sprite (neutral/friend/enemy). Cached so
+    //the Resources load only happens when the relation actually changes.
+    private static void SetTargetFrame(Hud hud, string relation)
+    {
+        if (hud.targetFrame == null)
+        {
+            return;
+        }
+
+        if (relation == hud.targetFrameRelation)
+        {
+            return;
+        }
+
+        hud.targetFrameRelation = relation;
+
+        Sprite frame = Resources.Load<Sprite>("Hud/Target_frame_" + relation);
+
+        if (frame == null)
+        {
+            Debug.LogWarning("[Hud] Target frame sprite missing: 'Hud/Target_frame_" + relation + "', keeping neutral.");
+            frame = Resources.Load<Sprite>("Hud/Target_frame_neutral");
+        }
+        else
+        {
+            Debug.Log("[Hud] Target frame sprite loaded: '" + frame.name + "' for relation '" + relation + "'.");
+        }
+
+        if (frame != null)
+        {
+            hud.targetFrame.sprite = frame;
+        }
+    }
+
     //This displays the front radar
     public static void DisplayFrontRadar(Hud hud)
     {
@@ -316,6 +674,17 @@ public static class HudFunctions
 
                                         hud.radarTargets[radarNumber].transform.localPosition = radarPosition;
 
+                                        //Radar dots are always tinted by allegiance, targeted or not.
+                                        Image radarDotImage = hud.radarTargets[radarNumber].GetComponent<Image>();
+
+                                        if (radarDotImage != null)
+                                        {
+                                            string dotRelation = TargetRelation(hud, TargetObjectAllegiance(ship));
+                                            Color dotColor = RelationTintColor(dotRelation);
+                                            radarDotImage.color = dotColor;
+                                            LogTintChange(ref lastDotLog, "RadarDot", dotRelation, dotColor);
+                                        }
+
                                         //This activates the target braces
                                         if (playerTarget != null)
                                         {
@@ -324,6 +693,16 @@ public static class HudFunctions
                                                 hud.radarTargetSelected.SetActive(true);
                                                 hud.radarTargetSelected.transform.SetParent(radar.transform);
                                                 hud.radarTargetSelected.transform.localPosition = radarPosition;
+
+                                                Image selectedMarker = hud.radarTargetSelected.GetComponent<Image>();
+
+                                                if (selectedMarker != null)
+                                                {
+                                                    string selRelation = TargetRelation(hud, TargetObjectAllegiance(ship));
+                                                    Color selColor = RelationTintColor(selRelation);
+                                                    selectedMarker.color = selColor;
+                                                    LogTintChange(ref lastDotLog, "RadarSelected", selRelation, selColor);
+                                                }
                                             }
                                         }
                                         else
@@ -482,6 +861,17 @@ public static class HudFunctions
 
                                 hud.targets[targetNumber].transform.position = new Vector2(screenPosition.x, screenPosition.y);
 
+                                //Target braces are always tinted by allegiance, selected or not.
+                                Image braceImage = hud.targets[targetNumber].GetComponent<Image>();
+
+                                if (braceImage != null)
+                                {
+                                    string braceRelation = TargetRelation(hud, TargetObjectAllegiance(target));
+                                    Color braceColor = RelationTintColor(braceRelation);
+                                    braceImage.color = braceColor;
+                                    LogTintChange(ref lastBraceLog, "Braces", braceRelation, braceColor);
+                                }
+
                                 //This activates the target braces
                                 if (playerTarget != null)
                                 {
@@ -490,6 +880,16 @@ public static class HudFunctions
                                         hud.targetSelected.SetActive(true);
                                         hud.targetSelected.transform.SetParent(hud.transform);
                                         hud.targetSelected.transform.position = new Vector2(screenPosition.x, screenPosition.y);
+
+                                        Image selectedBraces = hud.targetSelected.GetComponent<Image>();
+
+                                        if (selectedBraces != null)
+                                        {
+                                            string sbRelation = TargetRelation(hud, TargetObjectAllegiance(target));
+                                            Color sbColor = RelationTintColor(sbRelation);
+                                            selectedBraces.color = sbColor;
+                                            LogTintChange(ref lastBraceLog, "BracesSelected", sbRelation, sbColor);
+                                        }
                                     }
                                 }
                                 else
@@ -758,6 +1158,20 @@ public static class HudFunctions
             hud.arrowCanvasGroup.alpha = 1f;
         }
 
+        //Edge arrow follows the selected target's relation colour.
+        if (hud.arrowTargetImage == null)
+        {
+            hud.arrowTargetImage = hud.arrowTarget.GetComponent<Image>();
+        }
+
+        if (hud.arrowTargetImage != null)
+        {
+            string arrowRelation = TargetRelation(hud, TargetObjectAllegiance(target));
+            Color arrowColor = RelationTintColor(arrowRelation);
+            hud.arrowTargetImage.color = arrowColor;
+            LogTintChange(ref lastArrowLog, "EdgeArrow", arrowRelation, arrowColor);
+        }
+
         float up = Vector3.Dot(mainShip.transform.up, toTarget.normalized);
         float right = Vector3.Dot(mainShip.transform.right, toTarget.normalized);
 
@@ -875,6 +1289,25 @@ public static class HudFunctions
         hud.arrowLerpTime = arrowLerpTime;
     }
 
+    //Writes the distance to the selected target with units (M under 1 km,
+    //KM above) so the TargetDisplay readout is unambiguous at any range.
+    private static void SetTargetDistanceText(Text targetDistance_text, float distance)
+    {
+        if (targetDistance_text == null)
+        {
+            return;
+        }
+
+        if (distance >= 1000f)
+        {
+            targetDistance_text.text = (distance / 1000f).ToString("0.0") + " KM";
+        }
+        else
+        {
+            targetDistance_text.text = Mathf.RoundToInt(distance).ToString() + " M";
+        }
+    }
+
     //This displays target information
     public static void DisplayTargetInformation(Hud hud)
     {
@@ -884,31 +1317,55 @@ public static class HudFunctions
             LargeShip targetLargeShip = hud.mainShip.targetingSystem.targetLargeShip;
             GameObject target = hud.mainShip.targetingSystem.target;
 
-            //Get references
+            //Get references (missing widgets are tolerated: the rest still updates)
             Text targetName_text = FindText("TargetShipName");
             Text targetCargo_text = FindText("TargetShipCargo");
             Text targetDistance_text = FindText("TargetDistance");
+            Text targetShipDistance_text = FindText("TargetShipDistance");
             Text targetStats_text = FindText("TargetShipStats");
+            Text targetFaction_text = FindText("TargetShipFaction");
 
             Slider targetShield = FindSlider("TargetShield");
             Slider targetHull = FindSlider("TargetHull");
             Slider targetSystems = FindSlider("TargetSystems");
 
+            if (hud.targetFrame == null)
+            {
+                Transform frame = hud.transform.Find("Hud/TargetDisplay");
+
+                if (frame != null)
+                {
+                    hud.targetFrame = frame.GetComponent<Image>();
+                }
+            }
+
             //Set information
             if (targetShip != null)
             {
-                targetName_text.text = targetShip.name.ToUpper();
-                targetCargo_text.text = targetShip.cargo.ToUpper();
-                targetDistance_text.text = hud.mainShip.targetingSystem.targetDistance.ToString("0000");
+                if (targetName_text != null) targetName_text.text = targetShip.name.ToUpper();
+                if (targetCargo_text != null) targetCargo_text.text = targetShip.cargo.ToUpper();
+                SetTargetDistanceText(targetDistance_text, hud.mainShip.targetingSystem.targetDistance);
+                SetTargetDistanceText(targetShipDistance_text, hud.mainShip.targetingSystem.targetDistance);
+                SetTargetFrame(hud, TargetRelation(hud, targetShip.allegiance));
+                if (targetFaction_text != null) targetFaction_text.text = targetShip.allegiance.ToUpper();
 
-                targetShield.maxValue = Mathf.Max(targetShip.shieldRating, 1);
-                targetShield.value = targetShip.energyManagementSystem.shieldLevel;
+                if (targetShield != null)
+                {
+                    targetShield.maxValue = Mathf.Max(targetShip.shieldRating, 1);
+                    targetShield.value = targetShip.energyManagementSystem.shieldLevel;
+                }
 
-                targetHull.maxValue = Mathf.Max(targetShip.hullRating, 1);
-                targetHull.value = targetShip.energyManagementSystem.hullLevel;
+                if (targetHull != null)
+                {
+                    targetHull.maxValue = Mathf.Max(targetShip.hullRating, 1);
+                    targetHull.value = targetShip.energyManagementSystem.hullLevel;
+                }
 
-                targetSystems.maxValue = Mathf.Max(targetShip.systemsRating, 1);
-                targetSystems.value = targetShip.energyManagementSystem.systemsLevel;
+                if (targetSystems != null)
+                {
+                    targetSystems.maxValue = Mathf.Max(targetShip.systemsRating, 1);
+                    targetSystems.value = targetShip.energyManagementSystem.systemsLevel;
+                }
 
                 //This updates the holographic stats text with the real target levels
                 if (targetStats_text != null)
@@ -919,18 +1376,30 @@ public static class HudFunctions
             else if (targetLargeShip != null)
             {
                 //Large ships (stations, buoys, capitals) also need the distance readout.
-                targetName_text.text = targetLargeShip.name.ToUpper();
-                targetCargo_text.text = targetLargeShip.cargo.ToUpper();
-                targetDistance_text.text = hud.mainShip.targetingSystem.targetDistance.ToString("0000");
+                if (targetName_text != null) targetName_text.text = targetLargeShip.name.ToUpper();
+                if (targetCargo_text != null) targetCargo_text.text = targetLargeShip.cargo.ToUpper();
+                SetTargetDistanceText(targetDistance_text, hud.mainShip.targetingSystem.targetDistance);
+                SetTargetDistanceText(targetShipDistance_text, hud.mainShip.targetingSystem.targetDistance);
+                SetTargetFrame(hud, TargetRelation(hud, targetLargeShip.allegiance));
+                if (targetFaction_text != null) targetFaction_text.text = targetLargeShip.allegiance.ToUpper();
 
-                targetShield.maxValue = Mathf.Max(targetLargeShip.shieldRating, 1);
-                targetShield.value = targetLargeShip.shieldLevel;
+                if (targetShield != null)
+                {
+                    targetShield.maxValue = Mathf.Max(targetLargeShip.shieldRating, 1);
+                    targetShield.value = targetLargeShip.shieldLevel;
+                }
 
-                targetHull.maxValue = Mathf.Max(targetLargeShip.hullRating, 1);
-                targetHull.value = targetLargeShip.hullLevel;
+                if (targetHull != null)
+                {
+                    targetHull.maxValue = Mathf.Max(targetLargeShip.hullRating, 1);
+                    targetHull.value = targetLargeShip.hullLevel;
+                }
 
-                targetSystems.maxValue = Mathf.Max(targetLargeShip.systemsRating, 1);
-                targetSystems.value = targetLargeShip.systemsLevel;
+                if (targetSystems != null)
+                {
+                    targetSystems.maxValue = Mathf.Max(targetLargeShip.systemsRating, 1);
+                    targetSystems.value = targetLargeShip.systemsLevel;
+                }
 
                 //This updates the holographic stats text with the real target levels
                 if (targetStats_text != null)
@@ -941,13 +1410,17 @@ public static class HudFunctions
             else if (target != null && target.activeSelf == true)
             {
                 //Static props have no ship components: at least show name and distance.
-                targetName_text.text = target.name.ToUpper();
-                targetCargo_text.text = "";
-                targetDistance_text.text = hud.mainShip.targetingSystem.targetDistance.ToString("0000");
+                if (targetName_text != null) targetName_text.text = target.name.ToUpper();
+                if (targetCargo_text != null) targetCargo_text.text = "";
+                SetTargetDistanceText(targetDistance_text, hud.mainShip.targetingSystem.targetDistance);
+                SetTargetDistanceText(targetShipDistance_text, hud.mainShip.targetingSystem.targetDistance);
+                //Static props carry no allegiance: neutral frame.
+                SetTargetFrame(hud, "neutral");
+                if (targetFaction_text != null) targetFaction_text.text = "--";
 
-                targetShield.value = 0;
-                targetHull.value = 0;
-                targetSystems.value = 0;
+                if (targetShield != null) targetShield.value = 0;
+                if (targetHull != null) targetHull.value = 0;
+                if (targetSystems != null) targetSystems.value = 0;
 
                 if (targetStats_text != null)
                 {
@@ -956,13 +1429,18 @@ public static class HudFunctions
             }
             else
             {
-                targetName_text.text = "";
-                targetCargo_text.text = "";
-                targetDistance_text.text = "0000";
+                if (targetName_text != null) targetName_text.text = "";
+                if (targetCargo_text != null) targetCargo_text.text = "";
+                if (targetDistance_text != null) targetDistance_text.text = "----";
+                if (targetShipDistance_text != null) targetShipDistance_text.text = "----";
 
-                targetShield.value = 0;
-                targetHull.value = 0;
-                targetSystems.value = 0;
+                //No target: neutral frame.
+                SetTargetFrame(hud, "neutral");
+                if (targetFaction_text != null) targetFaction_text.text = "";
+
+                if (targetShield != null) targetShield.value = 0;
+                if (targetHull != null) targetHull.value = 0;
+                if (targetSystems != null) targetSystems.value = 0;
 
                 if (targetStats_text != null)
                 {

@@ -76,18 +76,46 @@
       ],
       "creatures": [
         {
-          "prefab": "Bantha",
           "x": 260.0,
           "z": 200.0,
-          "herdMin": 3,
-          "herdMax": 6,
+          "herdMin": 4,
+          "herdMax": 7,
           "herdRadius": 14.0,
           "wanderRadius": 100.0,
           "speed": 1.2,
+          "members": [
+            {
+              "prefab": "Bantha",
+              "weight": 1,
+              "sounds": ["bantha_crawl_01", "bantha_crawl_02"],
+              "soundMinInterval": 8.0,
+              "soundMaxInterval": 22.0,
+              "soundDistance": 150.0,
+              "soundVolume": 0.7,
+              "footprints": true,
+              "footprintStepDistance": 2.6,
+              "footprintSize": 0.55,
+              "footprintSounds": true
+            },
+            {
+              "prefab": "TuskenRaider",
+              "weight": 1,
+              "sounds": [],
+              "soundMinInterval": 8.0,
+              "soundMaxInterval": 22.0,
+              "soundDistance": 150.0,
+              "soundVolume": 0.7,
+              "footprints": true,
+              "footprintStepDistance": 1.8,
+              "footprintSize": 0.3,
+              "footprintTexture": "fx/FootPrint_Boot_d",
+              "footprintNormalTexture": "fx/FootPrint_Boot_n",
+              "footprintSounds": true
+            }
+          ],
           "seed": 11
         },
         {
-          "prefab": "Bantha",
           "x": -720.0,
           "z": -540.0,
           "herdMin": 3,
@@ -95,10 +123,24 @@
           "herdRadius": 14.0,
           "wanderRadius": 120.0,
           "speed": 1.0,
+          "members": [
+            {
+              "prefab": "Bantha",
+              "weight": 1,
+              "sounds": ["bantha_crawl_01", "bantha_crawl_02"],
+              "soundMinInterval": 8.0,
+              "soundMaxInterval": 22.0,
+              "soundDistance": 150.0,
+              "soundVolume": 0.7,
+              "footprints": true,
+              "footprintStepDistance": 2.6,
+              "footprintSize": 0.55,
+              "footprintSounds": true
+            }
+          ],
           "seed": 23
         },
         {
-          "prefab": "Bantha",
           "x": 1700.0,
           "z": 1150.0,
           "herdMin": 3,
@@ -106,10 +148,24 @@
           "herdRadius": 16.0,
           "wanderRadius": 130.0,
           "speed": 1.2,
+          "members": [
+            {
+              "prefab": "Bantha",
+              "weight": 1,
+              "sounds": ["bantha_crawl_01", "bantha_crawl_02"],
+              "soundMinInterval": 8.0,
+              "soundMaxInterval": 22.0,
+              "soundDistance": 150.0,
+              "soundVolume": 0.7,
+              "footprints": true,
+              "footprintStepDistance": 2.6,
+              "footprintSize": 0.55,
+              "footprintSounds": true
+            }
+          ],
           "seed": 37
         },
         {
-          "prefab": "Bantha",
           "x": -1750.0,
           "z": 1350.0,
           "herdMin": 3,
@@ -117,6 +173,21 @@
           "herdRadius": 16.0,
           "wanderRadius": 130.0,
           "speed": 1.2,
+          "members": [
+            {
+              "prefab": "Bantha",
+              "weight": 1,
+              "sounds": ["bantha_crawl_01", "bantha_crawl_02"],
+              "soundMinInterval": 8.0,
+              "soundMaxInterval": 22.0,
+              "soundDistance": 150.0,
+              "soundVolume": 0.7,
+              "footprints": true,
+              "footprintStepDistance": 2.6,
+              "footprintSize": 0.55,
+              "footprintSounds": true
+            }
+          ],
           "seed": 51
         }
       ]

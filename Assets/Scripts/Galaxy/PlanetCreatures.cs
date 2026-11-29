@@ -23,6 +23,14 @@ public class PlanetCreatures : MonoBehaviour
         public System.Random rng;
     }
 
+    // One configured creature type in a herd, paired with its loaded prefab.
+    private class CreatureEntry
+    {
+        public PlanetPOICreatureMember config;
+        public GameObject prefab;
+        public string name;
+    }
+
     private class HerdMember
     {
         public Transform transform;
@@ -33,6 +41,16 @@ public class PlanetCreatures : MonoBehaviour
         public float groundY;
         public float groundOffset;
         public float groundTimer;
+        // Vocalization settings are per creature type, not per herd.
+        public string[] sounds = new string[0];
+        public float soundMinInterval = 8f;
+        public float soundMaxInterval = 22f;
+        public float soundDistance = 150f;
+        public float soundVolume = 0.7f;
+        // Countdown to this member's next vocalization.
+        public float soundTimer;
+        // Same footprint system as the main character (may be null).
+        public GroundFootprints footprints;
     }
 
     private readonly List<Herd> herds = new List<Herd>();
@@ -60,7 +78,7 @@ public class PlanetCreatures : MonoBehaviour
     {
         foreach (PlanetPOICreature herd in location.creatures)
         {
-            if (herd == null || string.IsNullOrEmpty(herd.prefab))
+            if (herd == null || herd.GetPrefabs().Length == 0)
             {
                 continue;
             }
@@ -71,15 +89,60 @@ public class PlanetCreatures : MonoBehaviour
 
     private IEnumerator SpawnHerd(PlanetPOICreature herd)
     {
-        GameObject prefab = Resources.Load<GameObject>("objects/creatures/" + herd.prefab);
+        PlanetPOICreatureMember[] creatureTypes = herd != null ? herd.GetMembers() : new PlanetPOICreatureMember[0];
 
-        if (prefab == null)
+        if (creatureTypes.Length == 0)
         {
-            Debug.LogWarning("[PlanetCreatures] Creature prefab not found: " + herd.prefab);
+            Debug.LogWarning("[PlanetCreatures] Herd has no creature types, skipped.");
             yield break;
         }
 
-        Quaternion baseRotation = prefab.transform.localRotation;
+        // Load every configured type; a missing prefab is skipped so one
+        // typo does not kill the whole herd. The herd still roams as one.
+        List<CreatureEntry> entries = new List<CreatureEntry>(creatureTypes.Length);
+        int[] entryByType = new int[creatureTypes.Length];
+
+        for (int i = 0; i < creatureTypes.Length; i++)
+        {
+            entryByType[i] = -1;
+            PlanetPOICreatureMember config = creatureTypes[i];
+            GameObject found = Resources.Load<GameObject>("objects/creatures/" + config.prefab);
+
+            if (found == null)
+            {
+                Debug.LogWarning("[PlanetCreatures] Creature prefab not found: " + config.prefab);
+                continue;
+            }
+
+            CreatureEntry entry = new CreatureEntry();
+            entry.config = config;
+            entry.prefab = found;
+            entry.name = config.prefab;
+            entryByType[i] = entries.Count;
+            entries.Add(entry);
+        }
+
+        if (entries.Count == 0)
+        {
+            Debug.LogWarning("[PlanetCreatures] No valid prefab for herd, skipped.");
+            yield break;
+        }
+
+        // Weights come from the data; drop types whose prefab failed to load.
+        List<int> spawnRoster = new List<int>();
+        int[] weightedRoster = herd.GetSpawnRoster();
+
+        foreach (int typeIndex in weightedRoster)
+        {
+            if (typeIndex >= 0 && typeIndex < entryByType.Length && entryByType[typeIndex] >= 0)
+                spawnRoster.Add(entryByType[typeIndex]);
+        }
+
+        if (spawnRoster.Count == 0)
+        {
+            yield break;
+        }
+
         Scene scene = SceneFunctions.GetScene();
 
         if (scene == null)
@@ -95,7 +158,13 @@ public class PlanetCreatures : MonoBehaviour
         float herdRadius = Mathf.Max(herd.herdRadius, 1f);
         float wanderRadius = Mathf.Max(herd.wanderRadius, herdRadius);
         float speed = herd.speed <= 0f ? 2.2f : herd.speed;
-        float groundOffset = GetGroundOffset(prefab);
+        // Per-prefab base rotation: Banthas and humanoids face different
+        // ways in bind pose, so each member keeps its own prefab's yaw.
+        Quaternion[] baseRotations = new Quaternion[entries.Count];
+
+        for (int p = 0; p < entries.Count; p++)
+            baseRotations[p] = entries[p].prefab.transform.localRotation;
+
         Vector3 home = new Vector3(scene.transform.position.x + herd.x, 0f, scene.transform.position.z + herd.z);
 
         // Wait for the tiles under the herd before placing the first member.
@@ -120,7 +189,7 @@ public class PlanetCreatures : MonoBehaviour
 
         if (float.IsNaN(groundY))
         {
-            Debug.LogWarning("[PlanetCreatures] No ground for herd " + herd.prefab + ", skipped.");
+            Debug.LogWarning("[PlanetCreatures] No ground for herd " + herd.GetDisplayName() + ", skipped.");
             yield break;
         }
 
@@ -150,6 +219,10 @@ public class PlanetCreatures : MonoBehaviour
         herdGroup.rng = new System.Random(herd.seed * 7919 + 13);
         PickHerdTarget(herdGroup);
 
+        // Round-robin over the weighted roster with a random start offset:
+        // every configured type appears at least once when count allows it.
+        int startOffset = spawnRoster.Count > 1 ? rng.Next(spawnRoster.Count) : 0;
+
         for (int i = 0; i < count; i++)
         {
             Vector3 spawn = spawnPoints[i];
@@ -160,19 +233,76 @@ public class PlanetCreatures : MonoBehaviour
                 spawnGround = groundY;
             }
 
-            GameObject go = Instantiate(prefab);
-            go.name = "Creature_" + herd.prefab + "_" + i;
+            int entryIndex = spawnRoster[(startOffset + i) % spawnRoster.Count];
+            CreatureEntry entry = entries[entryIndex];
+            GameObject memberPrefab = entry.prefab;
+            string prefabName = entry.name;
+            PlanetPOICreatureMember config = entry.config;
+            Quaternion memberBaseRotation = baseRotations[entryIndex];
+
+            GameObject go = Instantiate(memberPrefab);
+            go.name = "Creature_" + prefabName + "_" + i;
             go.transform.SetParent(scene.transform, true);
-            go.transform.position = new Vector3(spawn.x, spawnGround + groundOffset, spawn.z);
-            go.transform.localRotation = Quaternion.Euler(0f, (float)(rng.NextDouble() * 360.0), 0f) * baseRotation;
+            go.transform.position = new Vector3(spawn.x, spawnGround, spawn.z);
+            go.transform.localRotation = Quaternion.Euler(0f, (float)(rng.NextDouble() * 360.0), 0f) * memberBaseRotation;
             spawned.Add(go);
+
+            // Feet exactly on the sampled ground, measured on the live
+            // skinned bounds (bind-pose bounds lie for re-scaled prefabs).
+            SnapToGround(go, spawnGround);
+
+            // Footprints with the same logic as the main character.
+            GroundFootprints prints = null;
+
+            if (config.footprints)
+            {
+                prints = go.AddComponent<GroundFootprints>();
+                prints.stepDistance = Mathf.Max(0.2f, config.footprintStepDistance);
+                prints.size = Mathf.Max(0.05f, config.footprintSize);
+                prints.footstepAudioEnabled = config.footprintSounds;
+
+                if (string.IsNullOrEmpty(config.footprintTexture) == false)
+                    prints.textureResourcePath = config.footprintTexture;
+                if (string.IsNullOrEmpty(config.footprintNormalTexture) == false)
+                    prints.normalTextureResourcePath = config.footprintNormalTexture;
+
+                prints.ResetTracking(go.transform.position);
+            }
 
             Animator animator = go.GetComponentInChildren<Animator>(true);
 
             if (animator != null)
             {
                 // Desync the herd and vary the gait a little.
-                animator.Play("Unreal Take", 0, (float)rng.NextDouble());
+                float phase = (float)rng.NextDouble();
+
+                try
+                {
+                    if (animator.HasState(0, Animator.StringToHash("Unreal Take")))
+                    {
+                        animator.Play("Unreal Take", 0, phase);
+                    }
+                    else
+                    {
+                        // Locomotion state machines (e.g. TuskenRaider):
+                        // drive the blend by herd pace and start mid-stride
+                        // so members do not walk in lockstep.
+                        if (HasParameter(animator, "Speed"))
+                            animator.SetFloat("Speed", speed);
+                        if (HasParameter(animator, "IsRunning"))
+                            animator.SetBool("IsRunning", speed >= 4f);
+
+                        if (speed >= 4f && animator.HasState(0, Animator.StringToHash("Run")))
+                            animator.Play("Run", 0, phase);
+                        else if (animator.HasState(0, Animator.StringToHash("Walk")))
+                            animator.Play("Walk", 0, phase);
+                    }
+                }
+                catch (System.Exception)
+                {
+                    // Best-effort posing only.
+                }
+
                 animator.speed = 0.9f + (float)rng.NextDouble() * 0.2f;
             }
 
@@ -181,8 +311,16 @@ public class PlanetCreatures : MonoBehaviour
             member.herd = herdGroup;
             member.offset = new Vector3(spawn.x - herdGroup.position.x, 0f, spawn.z - herdGroup.position.z);
             member.groundY = spawnGround;
-            member.groundOffset = groundOffset;
+            member.groundOffset = 0f;
             member.groundTimer = (float)rng.NextDouble() * 0.3f;
+            member.sounds = config.GetSounds();
+            member.soundMinInterval = Mathf.Max(1f, config.soundMinInterval);
+            member.soundMaxInterval = Mathf.Max(member.soundMinInterval, config.soundMaxInterval);
+            member.soundDistance = Mathf.Max(10f, config.soundDistance);
+            member.soundVolume = Mathf.Clamp01(config.soundVolume);
+            member.soundTimer = member.soundMinInterval
+                + (float)rng.NextDouble() * (member.soundMaxInterval - member.soundMinInterval);
+            member.footprints = prints;
             members.Add(member);
         }
 
@@ -336,6 +474,40 @@ public class PlanetCreatures : MonoBehaviour
 
             position.y = Mathf.Lerp(position.y, m.groundY + m.groundOffset, 1f - Mathf.Exp(-10f * dt));
             m.transform.position = position;
+
+            // Footprints with the same logic as the main character.
+            if (m.footprints != null)
+            {
+                Vector3 flatForward = m.transform.forward;
+                flatForward.y = 0f;
+                m.footprints.NotifyMove(position, flatForward,
+                    desired.sqrMagnitude > 0.001f, false);
+            }
+
+            // Ambient vocalizations: each creature type uses its own clips
+            // and pacing. Distance culling happens inside PlayAudioClip.
+            if (m.sounds != null && m.sounds.Length > 0)
+            {
+                m.soundTimer -= dt;
+
+                if (m.soundTimer <= 0f)
+                {
+                    m.soundTimer = m.soundMinInterval
+                        + UnityEngine.Random.value * (m.soundMaxInterval - m.soundMinInterval);
+                    string clip = m.sounds[UnityEngine.Random.Range(0, m.sounds.Length)];
+                    float pitch = 0.95f + UnityEngine.Random.value * 0.1f;
+
+                    try
+                    {
+                        AudioFunctions.PlayAudioClip(null, clip, "External",
+                            m.transform.position, 1, pitch, m.soundDistance, m.soundVolume);
+                    }
+                    catch (System.Exception)
+                    {
+                        // Best-effort ambience only.
+                    }
+                }
+            }
         }
     }
 
@@ -399,15 +571,88 @@ public class PlanetCreatures : MonoBehaviour
         herd.target.y = herd.home.y;
     }
 
+    // Drops the instance so its lowest rendered point sits on groundY.
+    // Measured on the live skinned bounds: bind-pose localBounds lie for
+    // prefabs whose import scale was fixed at the prefab root (Tusken).
+    public static void SnapToGround(GameObject instance, float groundY)
+    {
+        if (instance == null)
+            return;
+
+        float lowest = float.PositiveInfinity;
+        bool found = false;
+        SkinnedMeshRenderer[] skinned = instance.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+
+        foreach (SkinnedMeshRenderer renderer in skinned)
+        {
+            if (renderer == null || renderer.bounds.size.sqrMagnitude < 1e-8f)
+                continue;
+
+            if (renderer.bounds.min.y < lowest)
+            {
+                lowest = renderer.bounds.min.y;
+                found = true;
+            }
+        }
+
+        if (found == false)
+        {
+            MeshRenderer[] meshes = instance.GetComponentsInChildren<MeshRenderer>(true);
+
+            foreach (MeshRenderer renderer in meshes)
+            {
+                if (renderer == null || renderer.bounds.size.sqrMagnitude < 1e-8f)
+                    continue;
+
+                if (renderer.bounds.min.y < lowest)
+                {
+                    lowest = renderer.bounds.min.y;
+                    found = true;
+                }
+            }
+        }
+
+        if (found == false)
+        {
+            // Last resort: bind-pose estimate from the prefab asset.
+            float fallback = GetGroundOffset(instance);
+            Vector3 fp = instance.transform.position;
+            fp.y += fallback;
+            instance.transform.position = fp;
+            return;
+        }
+
+        Vector3 p = instance.transform.position;
+        p.y += groundY - lowest;
+        instance.transform.position = p;
+    }
+
+    // True when the animator's controller exposes a parameter, so herds
+    // can drive locomotion blends without spamming missing-param errors
+    // on prefabs whose controller does not define them (e.g. Bantha).
+    private static bool HasParameter(Animator animator, string name)
+    {
+        if (animator == null || string.IsNullOrEmpty(name))
+            return false;
+
+        foreach (AnimatorControllerParameter p in animator.parameters)
+        {
+            if (p != null && p.name == name)
+                return true;
+        }
+
+        return false;
+    }
+
     // Lifts the prefab so its feet sit exactly on the sampled ground.
     // The model pivot is above the soles, so the renderer min Y is used.
     private static float GetGroundOffset(GameObject prefab)
     {
-        SkinnedMeshRenderer[] renderers = prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+        SkinnedMeshRenderer[] skinned = prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true);
         bool found = false;
         float lowest = 0f;
 
-        foreach (SkinnedMeshRenderer renderer in renderers)
+        foreach (SkinnedMeshRenderer renderer in skinned)
         {
             if (renderer == null)
             {
@@ -415,6 +660,34 @@ public class PlanetCreatures : MonoBehaviour
             }
 
             Vector3 min = renderer.transform.TransformPoint(renderer.localBounds.min);
+
+            if (found == false)
+            {
+                lowest = min.y;
+                found = true;
+            }
+            else
+            {
+                lowest = Mathf.Min(lowest, min.y);
+            }
+        }
+
+        if (found)
+            return -lowest;
+
+        MeshRenderer[] meshes = prefab.GetComponentsInChildren<MeshRenderer>(true);
+
+        foreach (MeshRenderer renderer in meshes)
+        {
+            if (renderer == null)
+                continue;
+
+            MeshFilter filter = renderer.GetComponent<MeshFilter>();
+
+            if (filter == null || filter.sharedMesh == null)
+                continue;
+
+            Vector3 min = renderer.transform.TransformPoint(filter.sharedMesh.bounds.min);
 
             if (found == false)
             {

@@ -79,6 +79,7 @@ public class PlanetTerrainPreviewWindow : EditorWindow
     [SerializeField] private bool[] siteFoldouts = new bool[8];
     [SerializeField] private bool[] siteRuleFoldouts = new bool[8];
     [SerializeField] private bool[] creatureFoldouts = new bool[8];
+    [SerializeField] private bool[] creatureMemberFoldouts = new bool[16];
 
     private static readonly string[] OverlayModes = { "patch", "cliffFoot", "path", "poiPath" };
     private static readonly string[] OverlayCurvePresets = { "straight", "balanced", "winding" };
@@ -89,6 +90,7 @@ public class PlanetTerrainPreviewWindow : EditorWindow
     private PropTypes propTypes;
     private string[] propPrefabOptions = new string[0];
     private string[] creaturePrefabOptions = new string[0];
+    private string[] creatureSoundOptions = new string[0];
     private string[] vegetationPrefabOptions = new string[0];
     private string[] vegetationMaterialOptions = new string[0];
     private bool liveRefreshCallbackRegistered;
@@ -228,6 +230,13 @@ public class PlanetTerrainPreviewWindow : EditorWindow
         creaturePrefabOptions = Resources.LoadAll<GameObject>("objects/creatures")
             .Where(prefab => prefab != null)
             .Select(prefab => prefab.name)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        creatureSoundOptions = Resources.LoadAll<AudioClip>("audio/audioclips")
+            .Where(clip => clip != null)
+            .Select(clip => clip.name)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
             .ToArray();
@@ -1198,7 +1207,7 @@ public class PlanetTerrainPreviewWindow : EditorWindow
 
     private void DrawCreatureEntries()
     {
-        EditorGUILayout.LabelField("Criaturas / rebaños (" + draftLocation.creatures.Length + ")",
+        EditorGUILayout.LabelField("Rebaños (" + draftLocation.creatures.Length + ")",
             EditorStyles.boldLabel);
         EnsureFoldouts(ref creatureFoldouts, draftLocation.creatures.Length + 1);
 
@@ -1208,12 +1217,13 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             if (creature == null)
                 continue;
 
+            if (creature.members == null)
+                creature.members = new PlanetPOICreatureMember[0];
+
             EditorGUILayout.BeginHorizontal();
             creatureFoldouts[i] = EditorGUILayout.Foldout(
                 creatureFoldouts[i],
-                string.IsNullOrEmpty(creature.prefab)
-                    ? "Rebaño " + (i + 1)
-                    : creature.prefab + " (" + creature.herdMin + "-" + creature.herdMax + ")",
+                creature.GetDisplayName() + " (" + creature.herdMin + "-" + creature.herdMax + ")",
                 true);
             if (GUILayout.Button("Quitar", GUILayout.Width(60f)))
             {
@@ -1228,7 +1238,6 @@ public class PlanetTerrainPreviewWindow : EditorWindow
                 continue;
 
             EditorGUI.indentLevel++;
-            creature.prefab = DrawPrefabPicker("Prefab", creature.prefab, creaturePrefabOptions);
             creature.x = EditorGUILayout.FloatField("X (m)", creature.x);
             creature.z = EditorGUILayout.FloatField("Z (m)", creature.z);
             creature.site = DrawSitePicker("Sitio (opcional)", creature.site);
@@ -1238,6 +1247,88 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             creature.wanderRadius = EditorGUILayout.FloatField("Radio deambular (m)", creature.wanderRadius);
             creature.speed = EditorGUILayout.FloatField("Velocidad", creature.speed);
             creature.seed = EditorGUILayout.IntField("Seed", creature.seed);
+
+            EditorGUILayout.LabelField("Criaturas del rebaño (configuración individual)", EditorStyles.miniLabel);
+            int memberSlot = 0;
+
+            for (int p = 0; p < creature.members.Length; p++)
+            {
+                PlanetPOICreatureMember member = creature.members[p];
+                if (member == null)
+                    continue;
+
+                EnsureFoldouts(ref creatureMemberFoldouts, memberSlot + 1);
+                EditorGUILayout.BeginHorizontal();
+                creatureMemberFoldouts[memberSlot] = EditorGUILayout.Foldout(
+                    creatureMemberFoldouts[memberSlot],
+                    (string.IsNullOrEmpty(member.prefab) ? "(sin prefab)" : member.prefab)
+                        + (member.weight > 1 ? " x" + member.weight : ""),
+                    true);
+                if (GUILayout.Button("X", GUILayout.Width(28f)))
+                {
+                    creature.members = RemoveAt(creature.members, p);
+                    EditorGUILayout.EndHorizontal();
+                    break;
+                }
+                EditorGUILayout.EndHorizontal();
+
+                if (creatureMemberFoldouts[memberSlot])
+                {
+                    EditorGUI.indentLevel++;
+                    member.prefab = DrawPrefabPicker("Prefab", member.prefab, creaturePrefabOptions);
+                    member.weight = EditorGUILayout.IntField("Peso en el rebaño", member.weight);
+
+                    EditorGUILayout.LabelField("Sonidos (audio/audioclips)", EditorStyles.miniLabel);
+
+                    if (member.sounds == null)
+                        member.sounds = new string[0];
+
+                    for (int s = 0; s < member.sounds.Length; s++)
+                    {
+                        EditorGUILayout.BeginHorizontal();
+                        member.sounds[s] = DrawPrefabPicker("Sonido " + (s + 1), member.sounds[s], creatureSoundOptions);
+                        if (GUILayout.Button("X", GUILayout.Width(28f)))
+                        {
+                            member.sounds = RemoveAt(member.sounds, s);
+                            EditorGUILayout.EndHorizontal();
+                            break;
+                        }
+                        EditorGUILayout.EndHorizontal();
+                    }
+
+                    if (GUILayout.Button("Añadir sonido"))
+                    {
+                        List<string> sounds = new List<string>(member.sounds ?? new string[0]);
+                        sounds.Add(creatureSoundOptions.Length > 0 ? creatureSoundOptions[0] : "");
+                        member.sounds = sounds.ToArray();
+                    }
+
+                    member.soundMinInterval = EditorGUILayout.FloatField("Sonido cada mín. (s)", member.soundMinInterval);
+                    member.soundMaxInterval = EditorGUILayout.FloatField("Sonido cada máx. (s)", member.soundMaxInterval);
+                    member.soundDistance = EditorGUILayout.FloatField("Alcance sonido (m)", member.soundDistance);
+                    member.soundVolume = EditorGUILayout.Slider("Volumen sonido", member.soundVolume, 0f, 1f);
+
+                    EditorGUILayout.LabelField("Huellas en el terreno", EditorStyles.miniLabel);
+                    member.footprints = EditorGUILayout.Toggle("Dejar huellas", member.footprints);
+                    member.footprintStepDistance = EditorGUILayout.FloatField("Paso huella (m)", member.footprintStepDistance);
+                    member.footprintSize = EditorGUILayout.FloatField("Tamaño huella (m)", member.footprintSize);
+                    member.footprintTexture = EditorGUILayout.TextField("Textura huella (opcional)", member.footprintTexture ?? "");
+                    member.footprintNormalTexture = EditorGUILayout.TextField("Normal huella (opcional)", member.footprintNormalTexture ?? "");
+                    member.footprintSounds = EditorGUILayout.Toggle("Sonido de pisadas", member.footprintSounds);
+                    EditorGUI.indentLevel--;
+                }
+
+                memberSlot++;
+            }
+
+            if (GUILayout.Button("Añadir criatura al rebaño"))
+            {
+                string first = creaturePrefabOptions.Length > 0 ? creaturePrefabOptions[0] : "";
+                List<PlanetPOICreatureMember> list = new List<PlanetPOICreatureMember>(creature.members);
+                list.Add(CreateCreatureMember(first));
+                creature.members = list.ToArray();
+            }
+
             if (GUILayout.Button("Centrar rejilla aquí"))
                 CenterGridOn(creature.x, creature.z, Mathf.Max(creature.wanderRadius, 60f));
             EditorGUI.indentLevel--;
@@ -1245,10 +1336,11 @@ public class PlanetTerrainPreviewWindow : EditorWindow
 
         if (GUILayout.Button("Añadir rebaño"))
         {
+            string first = creaturePrefabOptions.Length > 0 ? creaturePrefabOptions[0] : "";
             Array.Resize(ref draftLocation.creatures, draftLocation.creatures.Length + 1);
             draftLocation.creatures[draftLocation.creatures.Length - 1] = new PlanetPOICreature
             {
-                prefab = creaturePrefabOptions.Length > 0 ? creaturePrefabOptions[0] : "",
+                members = new PlanetPOICreatureMember[] { CreateCreatureMember(first) },
                 x = 0f,
                 z = 0f,
                 herdMin = 3,
@@ -1259,6 +1351,26 @@ public class PlanetTerrainPreviewWindow : EditorWindow
                 seed = 1
             };
         }
+    }
+
+    private static PlanetPOICreatureMember CreateCreatureMember(string prefab)
+    {
+        return new PlanetPOICreatureMember
+        {
+            prefab = prefab,
+            weight = 1,
+            sounds = new string[0],
+            soundMinInterval = 8f,
+            soundMaxInterval = 22f,
+            soundDistance = 150f,
+            soundVolume = 0.7f,
+            footprints = true,
+            footprintStepDistance = 1.8f,
+            footprintSize = 0.28f,
+            footprintTexture = "",
+            footprintNormalTexture = "",
+            footprintSounds = true
+        };
     }
 
     private static void DrawSiteHint(PlanetPOISite site)
@@ -1912,7 +2024,7 @@ public class PlanetTerrainPreviewWindow : EditorWindow
         {
             foreach (PlanetPOICreature creature in draftLocation.creatures)
             {
-                if (creature == null || string.IsNullOrEmpty(creature.prefab))
+                if (creature == null || creature.GetPrefabs().Length == 0)
                     continue;
 
                 SpawnCreaturePreview(creature, contentRoot.transform, generator, minX, maxX, minZ, maxZ);
@@ -1980,23 +2092,52 @@ public class PlanetTerrainPreviewWindow : EditorWindow
     private void SpawnCreaturePreview(PlanetPOICreature creature, Transform parent,
         TerrainGenerator generator, float minX, float maxX, float minZ, float maxZ)
     {
-        GameObject prefab = Resources.Load<GameObject>("objects/creatures/" + creature.prefab);
+        PlanetPOICreatureMember[] creatureTypes = creature != null ? creature.GetMembers() : new PlanetPOICreatureMember[0];
+        List<GameObject> prefabs = new List<GameObject>();
+        List<string> foundNames = new List<string>();
+        int[] entryByType = new int[creatureTypes.Length];
 
-        if (prefab == null)
+        for (int t = 0; t < creatureTypes.Length; t++)
         {
-            Debug.LogWarning("[TerrainPreview] Creature prefab not found: objects/creatures/" + creature.prefab);
-            return;
+            entryByType[t] = -1;
+            PlanetPOICreatureMember type = creatureTypes[t];
+            GameObject found = Resources.Load<GameObject>("objects/creatures/" + type.prefab);
+
+            if (found == null)
+            {
+                Debug.LogWarning("[TerrainPreview] Creature prefab not found: objects/creatures/" + type.prefab);
+                continue;
+            }
+
+            entryByType[t] = prefabs.Count;
+            prefabs.Add(found);
+            foundNames.Add(type.prefab);
         }
 
-        Quaternion baseRotation = prefab.transform.localRotation;
+        if (prefabs.Count == 0)
+            return;
+
+        // Weighted roster with missing prefabs removed (mirrors runtime).
+        List<int> spawnRoster = new List<int>();
+        int[] weightedRoster = creature.GetSpawnRoster();
+
+        foreach (int typeIndex in weightedRoster)
+        {
+            if (typeIndex >= 0 && typeIndex < entryByType.Length && entryByType[typeIndex] >= 0)
+                spawnRoster.Add(entryByType[typeIndex]);
+        }
+
+        if (spawnRoster.Count == 0)
+            return;
+
         System.Random rng = new System.Random(creature.seed);
         int min = Mathf.Max(1, creature.herdMin);
         int max = Mathf.Max(min, creature.herdMax);
         int count = min + rng.Next(max - min + 1);
         float herdRadius = Mathf.Max(creature.herdRadius, 1f);
-        float groundOffset = GetCreatureGroundOffset(prefab);
         Vector3 home = new Vector3(creature.x, 0f, creature.z);
         System.Random layoutRng = new System.Random(creature.seed * 31 + 7);
+        int startOffset = spawnRoster.Count > 1 ? rng.Next(spawnRoster.Count) : 0;
 
         for (int i = 0; i < count; i++)
         {
@@ -2012,13 +2153,18 @@ public class PlanetTerrainPreviewWindow : EditorWindow
                 continue;
             }
 
+            int prefabIndex = spawnRoster[(startOffset + i) % spawnRoster.Count];
+            GameObject prefab = prefabs[prefabIndex];
+            string prefabName = foundNames[prefabIndex];
+            Quaternion baseRotation = prefab.transform.localRotation;
             previewCreaturesInside++;
             float ground = SamplePreviewGround(generator, px, pz);
             GameObject go = Instantiate(prefab);
-            go.name = "PreviewCreature_" + creature.prefab + "_" + i;
+            go.name = "PreviewCreature_" + prefabName + "_" + i;
             go.transform.SetParent(parent, true);
-            go.transform.position = new Vector3(px, ground + groundOffset, pz);
+            go.transform.position = new Vector3(px, ground, pz);
             go.transform.localRotation = Quaternion.Euler(0f, (float)(rng.NextDouble() * 360.0), 0f) * baseRotation;
+            PlanetCreatures.SnapToGround(go, ground);
             SetPreviewHideFlags(go);
 
             Animator animator = go.GetComponentInChildren<Animator>(true);
@@ -2027,8 +2173,46 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             {
                 try
                 {
-                    animator.Play("Unreal Take", 0, (float)rng.NextDouble());
-                    animator.Update(0f);
+                    if (animator.HasState(0, Animator.StringToHash("Unreal Take")))
+                    {
+                        animator.Play("Unreal Take", 0, (float)rng.NextDouble());
+                        animator.Update(0f);
+                    }
+                    else
+                    {
+                        // Locomotion state machines (e.g. TuskenRaider):
+                        // feed the herd pace and start mid-stride so the
+                        // preview shows the walk instead of the bind pose.
+                        float pace = Mathf.Max(creature.speed, 0.5f);
+                        bool drove = false;
+
+                        foreach (AnimatorControllerParameter p in animator.parameters)
+                        {
+                            if (p != null && p.name == "Speed")
+                            {
+                                animator.SetFloat("Speed", pace);
+                                drove = true;
+                            }
+                            else if (p != null && p.name == "IsRunning")
+                            {
+                                animator.SetBool("IsRunning", creature.speed >= 4f);
+                                drove = true;
+                            }
+                        }
+
+                        if (drove)
+                        {
+                            float phase = (float)rng.NextDouble();
+
+                            if (creature.speed >= 4f && animator.HasState(0, Animator.StringToHash("Run")))
+                                animator.Play("Run", 0, phase);
+                            else if (animator.HasState(0, Animator.StringToHash("Walk")))
+                                animator.Play("Walk", 0, phase);
+
+                            for (int k = 0; k < 5; k++)
+                                animator.Update(0.1f);
+                        }
+                    }
                 }
                 catch (Exception)
                 {
@@ -2118,6 +2302,34 @@ public class PlanetTerrainPreviewWindow : EditorWindow
                 continue;
 
             Vector3 min = renderer.transform.TransformPoint(renderer.localBounds.min);
+
+            if (!found)
+            {
+                lowest = min.y;
+                found = true;
+            }
+            else
+            {
+                lowest = Mathf.Min(lowest, min.y);
+            }
+        }
+
+        if (found)
+            return -lowest;
+
+        MeshRenderer[] meshes = prefab.GetComponentsInChildren<MeshRenderer>(true);
+
+        foreach (MeshRenderer renderer in meshes)
+        {
+            if (renderer == null)
+                continue;
+
+            MeshFilter filter = renderer.GetComponent<MeshFilter>();
+
+            if (filter == null || filter.sharedMesh == null)
+                continue;
+
+            Vector3 min = renderer.transform.TransformPoint(filter.sharedMesh.bounds.min);
 
             if (!found)
             {
@@ -2512,7 +2724,7 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             Handles.DrawWireDisc(position, Vector3.up, Mathf.Max(creature.herdRadius, 1f));
             Handles.color = new Color(0.45f, 1f, 0.55f, 0.35f);
             Handles.DrawWireDisc(position, Vector3.up, Mathf.Max(creature.wanderRadius, 1f));
-            Handles.Label(position + Vector3.up * 30f, creature.prefab);
+            Handles.Label(position + Vector3.up * 30f, creature.GetDisplayName());
         }
 
         Handles.color = previousColor;
@@ -3287,7 +3499,6 @@ public class PlanetTerrainPreviewWindow : EditorWindow
                 continue;
 
             builder.Append(itemIndent).Append('{').Append(nl);
-            AppendField(builder, fieldIndent, "prefab", JsonString(creature.prefab), true, nl);
             AppendField(builder, fieldIndent, "x", Num(creature.x), true, nl);
             AppendField(builder, fieldIndent, "z", Num(creature.z), true, nl);
             if (!string.IsNullOrEmpty(creature.site))
@@ -3299,6 +3510,53 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             AppendField(builder, fieldIndent, "herdRadius", Num(creature.herdRadius), true, nl);
             AppendField(builder, fieldIndent, "wanderRadius", Num(creature.wanderRadius), true, nl);
             AppendField(builder, fieldIndent, "speed", Num(creature.speed), true, nl);
+
+            PlanetPOICreatureMember[] members = creature.GetMembers();
+            builder.Append(fieldIndent).Append("\"members\": [").Append(nl);
+            string memberIndent = fieldIndent + "  ";
+            string memberField = memberIndent + "  ";
+
+            for (int m = 0; m < members.Length; m++)
+            {
+                PlanetPOICreatureMember member = members[m];
+                builder.Append(memberIndent).Append('{').Append(nl);
+                AppendField(builder, memberField, "prefab", JsonString(member.prefab ?? ""), true, nl);
+                AppendField(builder, memberField, "weight",
+                    member.weight.ToString(CultureInfo.InvariantCulture), true, nl);
+
+                string[] sounds = member.GetSounds();
+                StringBuilder soundsArray = new StringBuilder();
+                soundsArray.Append('[');
+
+                for (int s = 0; s < sounds.Length; s++)
+                {
+                    if (s > 0)
+                        soundsArray.Append(", ");
+                    soundsArray.Append(JsonString(sounds[s]));
+                }
+
+                soundsArray.Append(']');
+                AppendField(builder, memberField, "sounds", soundsArray.ToString(), true, nl);
+                AppendField(builder, memberField, "soundMinInterval", Num(member.soundMinInterval), true, nl);
+                AppendField(builder, memberField, "soundMaxInterval", Num(member.soundMaxInterval), true, nl);
+                AppendField(builder, memberField, "soundDistance", Num(member.soundDistance), true, nl);
+                AppendField(builder, memberField, "soundVolume", Num(member.soundVolume), true, nl);
+                AppendField(builder, memberField, "footprints", Bool(member.footprints), true, nl);
+                AppendField(builder, memberField, "footprintStepDistance", Num(member.footprintStepDistance), true, nl);
+                AppendField(builder, memberField, "footprintSize", Num(member.footprintSize), true, nl);
+                if (string.IsNullOrEmpty(member.footprintTexture) == false)
+                    AppendField(builder, memberField, "footprintTexture", JsonString(member.footprintTexture), true, nl);
+                if (string.IsNullOrEmpty(member.footprintNormalTexture) == false)
+                    AppendField(builder, memberField, "footprintNormalTexture", JsonString(member.footprintNormalTexture), true, nl);
+                AppendField(builder, memberField, "footprintSounds", Bool(member.footprintSounds), false, nl);
+
+                builder.Append(memberIndent).Append('}');
+                if (m < members.Length - 1)
+                    builder.Append(',');
+                builder.Append(nl);
+            }
+
+            builder.Append(fieldIndent).Append(']').Append(',').Append(nl);
             AppendField(builder, fieldIndent, "seed",
                 creature.seed.ToString(CultureInfo.InvariantCulture), false, nl);
             builder.Append(itemIndent).Append('}');

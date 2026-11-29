@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 [System.Serializable]
 public class PlanetPOIEntry
 {
@@ -76,11 +78,65 @@ public class PlanetPOISite
     public PlanetPOISiteRule[] rules;
 }
 
+// One creature type inside a herd. Every type carries its own sounds and
+// footprint settings, so a Bantha and a Tusken Raider can roam together
+// while calling and printing differently.
 [System.Serializable]
-public class PlanetPOICreature
+public class PlanetPOICreatureMember
 {
     // Resources prefab name inside objects/creatures/ (e.g. "Bantha").
     public string prefab;
+    // Relative frequency inside the herd roster. 1 = equal share; 2 = twice
+    // as likely to be picked as a member with weight 1.
+    public int weight = 1;
+
+    // Ambient vocalizations: clip names in Resources/audio/audioclips/
+    // (e.g. "bantha_crawl_01"). Empty = silent creature.
+    public string[] sounds;
+    // Seconds between vocalizations, random per member in this range.
+    public float soundMinInterval = 8f;
+    public float soundMaxInterval = 22f;
+    // Audibility radius (meters) and volume for the emissions.
+    public float soundDistance = 150f;
+    public float soundVolume = 0.7f;
+
+    // Footprints on the terrain, same GroundFootprints logic as the main
+    // character (NotifyMove every frame while roaming).
+    public bool footprints = true;
+    // Meters walked between prints (stride). Banthas need ~2.6, a human ~1.8.
+    public float footprintStepDistance = 1.8f;
+    public float footprintSize = 0.28f;
+    // Resources-relative texture paths without extension; "" = boot print.
+    public string footprintTexture = "";
+    public string footprintNormalTexture = "";
+    // Terrain footstep sounds from the footprint system (separate from
+    // the vocalizations above).
+    public bool footprintSounds = true;
+
+    // Clean clip list for this creature type. Never returns null.
+    public string[] GetSounds()
+    {
+        if (sounds == null)
+            return new string[0];
+
+        List<string> cleaned = new List<string>(sounds.Length);
+
+        foreach (string s in sounds)
+        {
+            if (string.IsNullOrEmpty(s) == false)
+                cleaned.Add(s);
+        }
+
+        return cleaned.ToArray();
+    }
+}
+
+[System.Serializable]
+public class PlanetPOICreature
+{
+    // One entry per creature type in this herd. Sounds and footprints are
+    // configured inside each member, not at herd level.
+    public PlanetPOICreatureMember[] members;
     // Herd centre, planet-local meters (same frame as POI/prop x/z).
     public float x;
     public float z;
@@ -93,9 +149,73 @@ public class PlanetPOICreature
     public float herdRadius = 14f;
     // Roaming radius around the herd centre (meters).
     public float wanderRadius = 90f;
-    // Walk speed (meters per second).
+    // Walk speed (meters per second). Shared by the whole herd.
     public float speed = 2.2f;
     public int seed = 1;
+
+    // Valid creature types in this herd. Never returns null; may be empty.
+    public PlanetPOICreatureMember[] GetMembers()
+    {
+        List<PlanetPOICreatureMember> result = new List<PlanetPOICreatureMember>();
+
+        if (members != null)
+        {
+            foreach (PlanetPOICreatureMember member in members)
+            {
+                if (member != null && string.IsNullOrEmpty(member.prefab) == false)
+                    result.Add(member);
+            }
+        }
+
+        return result.ToArray();
+    }
+
+    // Prefab names in member order. Never returns null; may be empty.
+    public string[] GetPrefabs()
+    {
+        PlanetPOICreatureMember[] list = GetMembers();
+        string[] names = new string[list.Length];
+
+        for (int i = 0; i < list.Length; i++)
+            names[i] = list[i].prefab;
+
+        return names;
+    }
+
+    // Indices into GetMembers(), repeated by each type's weight. The spawner
+    // walks this roster round-robin with a random start offset, so weights
+    // bias the mix without breaking the "every type appears" rule.
+    public int[] GetSpawnRoster()
+    {
+        PlanetPOICreatureMember[] list = GetMembers();
+        List<int> roster = new List<int>();
+
+        for (int i = 0; i < list.Length; i++)
+        {
+            int weight = list[i].weight < 1 ? 1 : list[i].weight;
+
+            for (int w = 0; w < weight; w++)
+                roster.Add(i);
+        }
+
+        return roster.ToArray();
+    }
+
+    // Display name for editors/gizmos: "Bantha" or "Bantha x2 + TuskenRaider".
+    public string GetDisplayName()
+    {
+        PlanetPOICreatureMember[] list = GetMembers();
+        List<string> parts = new List<string>(list.Length);
+
+        foreach (PlanetPOICreatureMember member in list)
+        {
+            parts.Add(member.weight > 1
+                ? member.prefab + " x" + member.weight
+                : member.prefab);
+        }
+
+        return parts.Count == 0 ? "(sin prefab)" : string.Join(" + ", parts);
+    }
 }
 
 [System.Serializable]

@@ -113,16 +113,43 @@ public static class HudFunctions
     //This displays ship info on the hud
     public static void DisplayShipInfo(Hud hud)
     {
+        if (hud == null || hud.mainShip == null || hud.mainShip.flightControlSystem_Small == null)
+        {
+            return;
+        }
+
         Text shipInfoText = FindText("ShipInfo");
         Ship mainShip = hud.mainShip;
 
-        if (shipInfoText != null & mainShip != null)
+        if (mainShip != null)
         {
             if (mainShip.flightControlSystem_Small.shipRigidbody != null)
             {
-                string speed = (mainShip.flightControlSystem_Small.shipRigidbody.linearVelocity.magnitude * 3.6f).ToString("000");
+                int speedValue = (int)(mainShip.flightControlSystem_Small.shipRigidbody.linearVelocity.magnitude * 3.6f);
+                int throttleValue = mainShip.speedRating > 0f ? (int)((mainShip.flightControlSystem_Small.thrustSpeed / mainShip.speedRating) * 100) : 0;
 
-                string throttle = ((int)((mainShip.flightControlSystem_Small.thrustSpeed / mainShip.speedRating) * 100)).ToString("000");
+                string speed = Mathf.Clamp(speedValue, 0, 999).ToString("000");
+                string throttle = Mathf.Clamp(throttleValue, 0, 999).ToString("000");
+
+                // The current HUD uses one text box per info button instead of a single
+                // multiline ShipInfo text box, so update both representations.
+                Text speedText = FindTextUnderParent(hud, "InfoButton_Speed");
+                Text throttleText = FindTextUnderParent(hud, "InfoButton_Throttle");
+
+                if (speedText != null)
+                {
+                    speedText.text = speed;
+                }
+
+                if (throttleText != null)
+                {
+                    throttleText.text = throttle;
+                }
+
+                if (shipInfoText == null)
+                {
+                    return;
+                }
 
                 string weapponType = mainShip.weaponManagement.weaponType.ToString();
 
@@ -1847,6 +1874,39 @@ public static class HudFunctions
                         text = tempText;
                         break;
                     }
+                }
+            }
+        }
+
+        return text;
+    }
+
+    //This finds a text box whose direct parent has the given name. The InfoButton_*
+    //labels all use a Text child named "Text (Legacy)", so FindText cannot target them.
+    public static Text FindTextUnderParent(Hud hud, string parentName)
+    {
+        Text text = null;
+
+        if (hud != null)
+        {
+            if (hud.textBoxes == null)
+            {
+                hud.textBoxes = new List<Text>();
+
+                Text[] allText = hud.transform.GetComponentsInChildren<Text>(true);
+
+                foreach (Text tempText in allText)
+                {
+                    hud.textBoxes.Add(tempText);
+                }
+            }
+
+            foreach (Text tempText in hud.textBoxes.ToArray())
+            {
+                if (tempText.transform.parent != null && tempText.transform.parent.name == parentName)
+                {
+                    text = tempText;
+                    break;
                 }
             }
         }

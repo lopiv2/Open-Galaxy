@@ -10,6 +10,16 @@
       "tags": ["landmark", "vehicle"]
     },
     {
+      "type": "X34_Landspeeder",
+      "displayName": "Speeder X-34",
+      "folder": "objects/vehicles/",
+      "prefab": "X34_Landspeeder",
+      "targetLength": 3.4,
+      "category": "vehicle",
+      "tags": ["vehicle", "pilotable"],
+      "pilotable": true
+    },
+    {
       "type": "TatooineHouse",
       "displayName": "Tatooine House",
       "folder": "objects/buildings/",

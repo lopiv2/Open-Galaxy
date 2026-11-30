@@ -13,6 +13,9 @@ public class PropType
     // Examples: "building", "vehicle", "landmark".
     public string category;
     public string[] tags;
+    // True when every instance of this type can be boarded by the player.
+    // A prop entry can also opt in with its own "pilotable" flag.
+    public bool pilotable;
 }
 
 [System.Serializable]

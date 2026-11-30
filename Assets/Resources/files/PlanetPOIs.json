@@ -37,6 +37,14 @@
           "z": 1350.0,
           "rotY": 35.0,
           "scale": 1.0
+        },
+        {
+          "type": "X34_Landspeeder",
+          "x": 2100.0,
+          "z": 1500.0,
+          "rotY": 120.0,
+          "scale": 1.0,
+          "pilotable": true
         }
       ],
       "sites": [

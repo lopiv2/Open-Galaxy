@@ -1,23 +1,63 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// Foot mode prototype: press C near a landed ship to place rebel_pilot on the
-// terrain, move it with WASD (Shift to run) and follow it with the game camera.
+// Foot mode prototype: press C near a landed ship to place the standalone
+// rebel_pilot prefab on the terrain, move it with WASD (Shift to run) and
+// follow it with the game camera.
 // Press C again (or take off) to return to the ship.
 public class GroundCharacterController : MonoBehaviour
 {
     public static GroundCharacterController Instance { get; private set; }
 
+    // The on-foot character is selected independently of this controller, so
+    // future UI/mission code can swap pilots without touching movement logic.
+    // Resource paths (relative to Resources/) keep the prefabs swappable.
+    public static readonly string[] AvailablePilotPrefabs =
+    {
+        "objects/characters/rebel_pilot",
+        "objects/characters/ithorian_rebel"
+    };
+
+    private static string selectedPilotPrefabResource;
+
+    public static string SelectedPilotPrefabResource
+    {
+        get { return selectedPilotPrefabResource; }
+    }
+
+    public static void SelectPilotPrefab(string resourcePath)
+    {
+        selectedPilotPrefabResource = string.IsNullOrEmpty(resourcePath) ? null : resourcePath;
+    }
+
+    public static void SelectPilot(int index)
+    {
+        if (index < 0 || index >= AvailablePilotPrefabs.Length)
+        {
+            return;
+        }
+
+        SelectPilotPrefab(AvailablePilotPrefabs[index]);
+    }
+
     [Header("Character")]
-    public string readyroomResource = "objects/readyrooms/readyroom_white";
-    public string characterChildName = "rebel_pilot";
+    [Tooltip("Standalone pilot prefab under Resources; no readyroom dependency.")]
+    public string pilotPrefabResource = "objects/characters/rebel_pilot";
     public float spawnDistanceFromShip = 8f;
     public float groundOffset = 0.0f;
+
+    [Header("Animator")]
+    [Tooltip("Shared controller applied when a pilot prefab has no Animator Controller assigned. Add future states/parameters here.")]
+    public string pilotControllerResource = "animations/PilotLocomotion";
 
     [Header("Movement")]
     public float walkSpeed = 3.5f;
     public float runSpeed = 7f;
     public float rotationSpeed = 12f;
+
+    [Header("Pilotable vehicle")]
+    public float vehicleCameraDistance = 6.5f;
+    public float vehicleCameraHeight = 3.2f;
 
     [Header("Third-person camera")]
     public float cameraDistance = 2.2f;
@@ -47,6 +87,8 @@ public class GroundCharacterController : MonoBehaviour
     private bool active;
     private bool hintShown;
     private bool cameraSnap;
+    private PilotableVehicle currentVehicle;
+    private Transform driverSeat;
     private int landingResumeFrames;
     private float cameraYaw;
     private float cameraPitch = 12f;
@@ -90,6 +132,14 @@ public class GroundCharacterController : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (currentVehicle != null)
+        {
+            currentVehicle.SetOccupied(false);
+            currentVehicle = null;
+        }
+
+        driverSeat = null;
+
         // Never leave the ship locked if the scene unloads while on foot.
         OGInputFunctions.shipInputLocked = false;
         RestoreShipAudio();
@@ -133,11 +183,35 @@ public class GroundCharacterController : MonoBehaviour
             return;
         }
 
+        // Driving a parked speeder: WASD/arrows steer, Shift boosts, Space
+        // brakes, C leaves the vehicle next to it.
+        if (currentVehicle != null)
+        {
+            if (keyboard.cKey.wasPressedThisFrame == true)
+            {
+                ExitVehicle();
+                return;
+            }
+
+            currentVehicle.Drive(keyboard, Gamepad.current, Time.deltaTime);
+            return;
+        }
+
         if (keyboard.cKey.wasPressedThisFrame == true)
         {
             if (active == true)
             {
-                // Boarding only works inside the blue ring around the ship.
+                // A blue ring around a parked speeder means it can be boarded
+                // instead of the landed ship.
+                PilotableVehicle vehicle = PilotableVehicle.FindNearest(character.transform.position);
+
+                if (vehicle != null)
+                {
+                    EnterVehicle(vehicle);
+                    return;
+                }
+
+                // Boarding the ship only works inside its own blue ring.
                 if (IsInsideBoardingZone() == true)
                 {
                     ExitFootMode();
@@ -187,6 +261,21 @@ public class GroundCharacterController : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (currentVehicle != null)
+        {
+            // Follow the seat in world space instead of parenting to it. This
+            // keeps the pilot's scale identical on every vehicle, regardless
+            // of the ship/root scale or how the seat anchor was authored.
+            if (character != null && driverSeat != null)
+            {
+                character.transform.position = driverSeat.position;
+                character.transform.rotation = driverSeat.rotation;
+            }
+
+            FollowVehicleCamera(currentVehicle);
+            return;
+        }
+
         if (active == true && character != null)
         {
             FollowCamera();
@@ -223,19 +312,22 @@ public class GroundCharacterController : MonoBehaviour
             return;
         }
 
-        GameObject readyroom = Resources.Load<GameObject>(readyroomResource);
+        string resource = string.IsNullOrEmpty(selectedPilotPrefabResource)
+            ? pilotPrefabResource
+            : selectedPilotPrefabResource;
 
-        if (readyroom == null)
+        GameObject pilotPrefab = Resources.Load<GameObject>(resource);
+
+        if (pilotPrefab == null && resource != pilotPrefabResource)
         {
-            Log("Could not load the character prefab.");
-            return;
+            // Invalid selection must never leave the player stuck on foot.
+            resource = pilotPrefabResource;
+            pilotPrefab = Resources.Load<GameObject>(resource);
         }
 
-        Transform template = readyroom.transform.Find(characterChildName);
-
-        if (template == null)
+        if (pilotPrefab == null)
         {
-            Log("Could not find the character in the readyroom.");
+            Log("Could not load the pilot prefab.");
             return;
         }
 
@@ -247,30 +339,55 @@ public class GroundCharacterController : MonoBehaviour
             ground = shipGround;
         }
 
-        character = Instantiate(template.gameObject, new Vector3(spawn.x, ground + groundOffset, spawn.z), Quaternion.identity);
-        character.name = "GroundCharacter_" + characterChildName;
+        character = Instantiate(pilotPrefab, new Vector3(spawn.x, ground + groundOffset, spawn.z), Quaternion.identity);
+        character.name = "GroundCharacter_" + pilotPrefab.name;
         character.SetActive(true);
 
         animator = character.GetComponent<Animator>();
+
+        // Any future pilot prefab inherits the shared state machine even if
+        // its Animator was left empty. New animations only need to be added
+        // once to this controller to be available to every character.
+        if (animator != null && animator.runtimeAnimatorController == null)
+        {
+            RuntimeAnimatorController sharedController =
+                Resources.Load<RuntimeAnimatorController>(pilotControllerResource);
+
+            if (sharedController != null)
+            {
+                animator.runtimeAnimatorController = sharedController;
+                animator.Rebind();
+            }
+            else
+            {
+                Log("Could not load the pilot animator controller.");
+            }
+        }
+
         body = character.GetComponent<CharacterController>();
+
         if (body == null)
         {
             body = character.AddComponent<CharacterController>();
+            // Generic fallback capsule when a prefab does not ship one.
+            // Authored prefabs keep their own dimensions.
+            body.height = 1.8f;
+            body.radius = 0.3f;
+            body.center = new Vector3(0f, 0.9f, 0f);
+            body.slopeLimit = 45f;
+            body.stepOffset = 0.35f;
+            body.skinWidth = 0.08f;
+            body.minMoveDistance = 0f;
         }
-        // Capsule from the soles (origin) up: ~1.8 m tall, 0.3 m radius.
-        body.height = 1.8f;
-        body.radius = 0.3f;
-        body.center = new Vector3(0f, 0.9f, 0f);
-        body.slopeLimit = 45f;
-        body.stepOffset = 0.35f;
-        body.skinWidth = 0.08f;
-        body.minMoveDistance = 0f;
+
         body.enabled = true;
         footprints = character.GetComponent<GroundFootprints>();
+
         if (footprints == null)
         {
             footprints = character.AddComponent<GroundFootprints>();
         }
+
         footprints.ResetTracking(character.transform.position);
         cameraYaw = scene.mainShip.transform.eulerAngles.y;
         cameraPitch = 12f;
@@ -376,11 +493,163 @@ public class GroundCharacterController : MonoBehaviour
         return delta.sqrMagnitude <= 14f * 14f;
     }
 
+    // Boards a flagged prop (X-34). The pilot stays visible, following the
+    // right-seat anchor in world space, and the shared Animator controller
+    // switches to its Driving state so third person shows the character
+    // sitting and steering without inheriting the vehicle's scale.
+    private void EnterVehicle(PilotableVehicle vehicle)
+    {
+        if (vehicle == null || character == null || active == false)
+        {
+            return;
+        }
+
+        currentVehicle = vehicle;
+        vehicle.SetOccupied(true);
+
+        driverSeat = vehicle.GetDriverSeat();
+        character.transform.SetParent(null, false);
+        character.transform.position = driverSeat.position;
+        character.transform.rotation = driverSeat.rotation;
+
+        if (body != null)
+        {
+            body.enabled = false;
+        }
+
+        if (footprints != null)
+        {
+            footprints.enabled = false;
+        }
+
+        // The prefab's single controller owns Idle/Walk/Run/Driving;
+        // switching state is just a bool, so it works for any pilot rig.
+        if (animator != null)
+        {
+            animator.SetBool("Driving", true);
+            animator.SetFloat("Speed", 0f);
+            animator.SetBool("IsRunning", false);
+            animator.Update(0f);
+        }
+
+        cameraYaw = vehicle.transform.eulerAngles.y;
+        cameraPitch = 10f;
+        cameraSnap = true;
+
+        Log("Pilotando " + vehicle.displayName + ": WASD para conducir, Shift para acelerar, Space para frenar, C para bajar.");
+    }
+
+    private void ExitVehicle()
+    {
+        if (currentVehicle == null)
+        {
+            return;
+        }
+
+        PilotableVehicle vehicle = currentVehicle;
+        currentVehicle = null;
+        driverSeat = null;
+        vehicle.SetOccupied(false);
+
+        Vector3 exit = vehicle.GetDismountPosition();
+
+        if (character != null)
+        {
+            character.transform.SetParent(null, false);
+
+            if (animator != null)
+            {
+                animator.SetBool("Driving", false);
+                animator.SetFloat("Speed", 0f);
+                animator.SetBool("IsRunning", false);
+                animator.Update(0f);
+            }
+
+            character.transform.position = exit;
+            character.transform.rotation = vehicle.transform.rotation;
+
+            if (body != null)
+            {
+                body.enabled = true;
+            }
+
+            if (footprints != null)
+            {
+                footprints.enabled = true;
+                footprints.ResetTracking(exit);
+            }
+
+            character.SetActive(true);
+            cameraYaw = character.transform.eulerAngles.y;
+            cameraPitch = 12f;
+            cameraSnap = true;
+        }
+
+        Log("Has bajado del " + vehicle.displayName + ".");
+    }
+
+    // Chase camera used while piloting a ground vehicle. OGCamera stays
+    // disabled in foot mode, but we borrow its camera transform like the
+    // walking camera does.
+    private void FollowVehicleCamera(PilotableVehicle vehicle)
+    {
+        Transform cameraTransformHere = disabledOGCamera != null && disabledOGCamera.mainCamera != null
+            ? disabledOGCamera.mainCamera.transform
+            : null;
+
+        if (cameraTransformHere == null)
+        {
+            OGCamera ogCamera = OGCameraFunctions.GetOGCamera();
+            cameraTransformHere = ogCamera == null || ogCamera.mainCamera == null
+                ? null
+                : ogCamera.mainCamera.transform;
+
+            if (cameraTransformHere == null)
+            {
+                return;
+            }
+        }
+
+        // Frame the seated pilot rather than the centre of the speeder, so the
+        // right-hand seat and the Driving pose stay visible in third person.
+        Vector3 focus = character != null
+            ? character.transform.position + Vector3.up * 1.15f
+            : vehicle.transform.position + Vector3.up * 1.4f;
+
+        Quaternion orbit = Quaternion.Euler(cameraPitch, vehicle.transform.eulerAngles.y, 0f);
+        Vector3 desired = focus + orbit * new Vector3(0f, vehicleCameraHeight, -vehicleCameraDistance);
+
+        float ground = SampleGroundHeight(desired);
+
+        if (float.IsNaN(ground) == false && desired.y < ground + 0.3f)
+        {
+            desired.y = ground + 0.3f;
+        }
+
+        if (cameraSnap == true)
+        {
+            cameraTransformHere.position = desired;
+            cameraSnap = false;
+        }
+        else
+        {
+            float t = 1f - Mathf.Exp(-cameraSmooth * Time.deltaTime);
+            cameraTransformHere.position = Vector3.Lerp(cameraTransformHere.position, desired, t);
+        }
+
+        cameraTransformHere.rotation = Quaternion.LookRotation(focus - cameraTransformHere.position, Vector3.up);
+    }
+
     private void ExitFootMode()
     {
         if (active == false)
         {
             return;
+        }
+
+        if (currentVehicle != null)
+        {
+            ExitVehicle();
         }
 
         active = false;
@@ -392,6 +661,7 @@ public class GroundCharacterController : MonoBehaviour
 
         character = null;
         animator = null;
+        driverSeat = null;
         footprints = null;
         body = null;
 

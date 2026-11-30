@@ -14,6 +14,7 @@ public struct PlanetPropPlacement
     public float scaleMul;
     public string siteId;
     public string mode;
+    public bool pilotable;
 }
 
 // Shared rules for interpreting PlanetPOIs.json:
@@ -168,7 +169,8 @@ public static class PlanetContentUtility
                 rotY = rotY,
                 scaleMul = scaleMul,
                 siteId = prop.site,
-                mode = "legacy"
+                mode = "legacy",
+                pilotable = prop.pilotable
             });
         }
 
@@ -274,7 +276,8 @@ public static class PlanetContentUtility
                 rotY = rotY,
                 scaleMul = scaleMul,
                 siteId = siteId,
-                mode = rule.mode
+                mode = rule.mode,
+                pilotable = rule.pilotable
             });
         }
     }
@@ -339,7 +342,8 @@ public static class PlanetContentUtility
                 rotY = rotY,
                 scaleMul = scaleMul,
                 siteId = siteId,
-                mode = rule.mode
+                mode = rule.mode,
+                pilotable = rule.pilotable
             });
         }
 

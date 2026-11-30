@@ -266,7 +266,7 @@ public class PlanetNavigation : MonoBehaviour
         {
             yield return StartCoroutine(SpawnPropInstance(
                 placement.type, placement.x, placement.z,
-                placement.rotY, placement.scaleMul));
+                placement.rotY, placement.scaleMul, placement.pilotable));
             scene = SceneFunctions.GetScene();
 
             if (scene == null)
@@ -280,7 +280,8 @@ public class PlanetNavigation : MonoBehaviour
     }
 
     // Waits for the tile under (x, z), then spawns one ground-clamped prop.
-    private IEnumerator SpawnPropInstance(string propType, float x, float z, float rotY, float scaleMul)
+    private IEnumerator SpawnPropInstance(string propType, float x, float z, float rotY, float scaleMul,
+        bool pilotable)
     {
         Scene scene = SceneFunctions.GetScene();
 
@@ -370,6 +371,17 @@ public class PlanetNavigation : MonoBehaviour
         float lift = (scene.transform.position.y + groundY) - bb.min.y;
         go.transform.position += Vector3.up * lift;
         go.transform.localRotation = Quaternion.Euler(0f, rotY, 0f) * baseRotation;
+
+        // JSON opt-in (on this prop or on its catalog type): the spawned
+        // instance becomes a boardable speeder with a blue boarding ring.
+        if (pilotable == true || (propDef != null && propDef.pilotable == true))
+        {
+            PilotableVehicle vehicle = go.AddComponent<PilotableVehicle>();
+            vehicle.displayName = propDef != null && !string.IsNullOrEmpty(propDef.displayName)
+                ? propDef.displayName
+                : propType;
+        }
+
         beacons.Add(go);
         // Selectable with R like any ship (enemy lock-ons skip it:
         // no Ship component, no allegiance).

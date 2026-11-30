@@ -327,6 +327,8 @@ public class PlanetNavigation : MonoBehaviour
         string prefabName = propDef != null && !string.IsNullOrEmpty(propDef.prefab)
             ? propDef.prefab
             : propType;
+        // Vehicle handling/length now lives in VehiclesTypes.json.
+        VehicleType vehicleDef = GetVehicleDef(string.IsNullOrEmpty(prefabName) ? propType : prefabName);
 
         prefab = Resources.Load<GameObject>(prefabFolder + prefabName);
 
@@ -349,37 +351,72 @@ public class PlanetNavigation : MonoBehaviour
         // the placement yaw on top. Assigning rotation directly used to
         // discard the correction and show the model at its original angle.
         go.transform.localRotation = baseRotation;
-        // Canon scale from PropsTypes.json: largest dimension matches
-        // targetLength (native FBX sizes vary). Measure before yaw so the
+        // Canon scale from VehiclesTypes.json when the prop is a known
+        // vehicle, otherwise PropsTypes.json. Measure before yaw so the
         // placement angle cannot change the resulting scale.
-        if (propDef != null && propDef.targetLength > 0f)
-        {
-            Bounds rawBounds = GetPropBounds(go);
-            float longest = Mathf.Max(rawBounds.size.x, rawBounds.size.y, rawBounds.size.z);
+        float targetLength = vehicleDef != null && vehicleDef.targetLength > 0f
+            ? vehicleDef.targetLength
+            : (propDef != null ? propDef.targetLength : 0f);
 
-            if (longest > 0.01f)
+        float unscaledLongest = 0f;
+        if (targetLength > 0f)
+        {
+            // Measure with the prefab's own scale normalised to 1. Multiplying
+            // by the old world size made the authored 2.1 scale cancel itself
+            // out; setting an absolute scale makes targetLength authoritative.
+            unscaledLongest = MeasureUnscaledLongestAxis(go);
+
+            if (unscaledLongest > 0.01f)
             {
-                go.transform.localScale *= propDef.targetLength / longest;
+                go.transform.localScale = Vector3.one * (targetLength / unscaledLongest);
             }
         }
 
         go.transform.localScale *= scaleMul;
+
+        if (unscaledLongest > 0.01f)
+        {
+            // Measure again after the POI multiplier so the log shows the real
+            // in-game length, not just the intended target.
+            Bounds finalBounds = GetPropBounds(go);
+            float finalLongest = Mathf.Max(finalBounds.size.x, Mathf.Max(finalBounds.size.y, finalBounds.size.z));
+            Debug.Log(string.Format(
+                "[PlanetNav] {0}: prefab raw {1:F3} m -> final {2:F3} m (target {3:F3}, scale {4:F6}, POI x{5:F3})",
+                propType, unscaledLongest, finalLongest, targetLength, go.transform.localScale.x, scaleMul));
+        }
         // Ground by bounds, not pivot: model origins are arbitrary
         // (the Sandcrawler hangs ~16 m below its own pivot).
-        // Y-rotation keeps Y extents, so one lift is exact.
+        // Y-rotation keeps Y extents, so one lift is exact. Pilotable vehicles
+        // get their hover clearance added here so they never spawn on the sand.
+        bool makePilotable = pilotable == true || (propDef != null && propDef.pilotable == true);
+        float hover = 0f;
+        if (makePilotable == true)
+        {
+            hover = vehicleDef != null && vehicleDef.hoverHeight > 0f ? vehicleDef.hoverHeight : 1f;
+
+            if (vehicleDef != null && vehicleDef.maxAltitude > 0f)
+                hover = Mathf.Min(hover, vehicleDef.maxAltitude);
+        }
+
         Bounds bb = GetPropBounds(go);
-        float lift = (scene.transform.position.y + groundY) - bb.min.y;
+        float lift = (scene.transform.position.y + groundY + hover) - bb.min.y;
         go.transform.position += Vector3.up * lift;
         go.transform.localRotation = Quaternion.Euler(0f, rotY, 0f) * baseRotation;
 
         // JSON opt-in (on this prop or on its catalog type): the spawned
         // instance becomes a boardable speeder with a blue boarding ring.
-        if (pilotable == true || (propDef != null && propDef.pilotable == true))
+        if (makePilotable == true)
         {
             PilotableVehicle vehicle = go.AddComponent<PilotableVehicle>();
-            vehicle.displayName = propDef != null && !string.IsNullOrEmpty(propDef.displayName)
-                ? propDef.displayName
-                : propType;
+
+            if (vehicleDef != null)
+                vehicle.ApplyDefinition(vehicleDef);
+
+            vehicle.displayName = vehicleDef != null && !string.IsNullOrEmpty(vehicleDef.displayName)
+                ? vehicleDef.displayName
+                : (propDef != null && !string.IsNullOrEmpty(propDef.displayName)
+                    ? propDef.displayName
+                    : propType);
         }
 
         beacons.Add(go);
@@ -664,6 +701,24 @@ public class PlanetNavigation : MonoBehaviour
         beacons.Add(pillar);
     }
 
+    // Measures the model's longest axis with its own scale temporarily set to
+    // 1, so an authored scale (X-34 prefab uses 2.1) cannot skew the result.
+    private static float MeasureUnscaledLongestAxis(GameObject go)
+    {
+        Vector3 original = go.transform.localScale;
+        go.transform.localScale = Vector3.one;
+
+        try
+        {
+            Bounds bb = GetPropBounds(go);
+            return Mathf.Max(bb.size.x, Mathf.Max(bb.size.y, bb.size.z));
+        }
+        finally
+        {
+            go.transform.localScale = original;
+        }
+    }
+
     // Union of all renderer bounds (handles multi-mesh props).
     private static Bounds GetPropBounds(GameObject go)
     {
@@ -686,6 +741,29 @@ public class PlanetNavigation : MonoBehaviour
             else
             {
                 bb.Encapsulate(renderer.bounds);
+            }
+        }
+
+        if (init)
+        {
+            return bb;
+        }
+
+        // Fallback for collider-only props (no renderers to measure).
+        Collider[] colliders = go.GetComponentsInChildren<Collider>(true);
+        foreach (Collider collider in colliders)
+        {
+            if (collider == null)
+                continue;
+
+            if (!init)
+            {
+                bb = collider.bounds;
+                init = true;
+            }
+            else
+            {
+                bb.Encapsulate(collider.bounds);
             }
         }
 
@@ -789,6 +867,47 @@ public class PlanetNavigation : MonoBehaviour
 
             if (string.Equals(def.type, prefabName, System.StringComparison.OrdinalIgnoreCase)
                 || string.Equals(def.prefab, prefabName, System.StringComparison.OrdinalIgnoreCase))
+            {
+                return def;
+            }
+        }
+
+        return null;
+    }
+
+    private static VehicleTypes cachedVehicles;
+
+    private static VehicleType GetVehicleDef(string nameOrPrefab)
+    {
+        if (string.IsNullOrEmpty(nameOrPrefab))
+        {
+            return null;
+        }
+
+        if (cachedVehicles == null)
+        {
+            TextAsset file = Resources.Load(OGGetAddress.files + "VehiclesTypes") as TextAsset;
+
+            if (file == null)
+            {
+                return null;
+            }
+
+            cachedVehicles = JsonUtility.FromJson<VehicleTypes>(file.text);
+        }
+
+        if (cachedVehicles == null || cachedVehicles.vehicleTypesData == null)
+        {
+            return null;
+        }
+
+        foreach (VehicleType def in cachedVehicles.vehicleTypesData)
+        {
+            if (def == null)
+                continue;
+
+            if (string.Equals(def.type, nameOrPrefab, System.StringComparison.OrdinalIgnoreCase)
+                || string.Equals(def.prefab, nameOrPrefab, System.StringComparison.OrdinalIgnoreCase))
             {
                 return def;
             }

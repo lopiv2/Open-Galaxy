@@ -6,6 +6,7 @@ using UnityEngine.InputSystem;
 // by PlanetNavigation when a prop is flagged as pilotable in the JSON data.
 // The blue ring is the same terrain-hugging halo used by ship boarding, so the
 // visual and the boarding test always agree on the radius.
+[RequireComponent(typeof(Rigidbody))]
 public class PilotableVehicle : MonoBehaviour
 {
     private static readonly List<PilotableVehicle> vehicles = new List<PilotableVehicle>();
@@ -19,20 +20,58 @@ public class PilotableVehicle : MonoBehaviour
     public Color boardRingColor = new Color(0.24f, 0.62f, 1f, 1f);
 
     [Header("Movement")]
-    [Tooltip("Height above the terrain while the speeder hovers.")]
-    public float hoverHeight = 1.1f;
-    public float maxSpeed = 32f;
+    [Tooltip("Clearance between the hull underside and the terrain while hovering (metres).")]
+    public float hoverHeight = 1f;
+    [Tooltip("Hard ceiling above the terrain. Hover height is clamped to this.")]
+    public float maxAltitude = 2f;
+    // 250 km/h, kept in m/s because Drive works in world units per second.
+    public float maxSpeed = 250f / 3.6f;
     public float reverseSpeed = 10f;
     public float acceleration = 22f;
     public float brakeStrength = 40f;
     public float turnSpeed = 100f;
     public float boostMultiplier = 1.6f;
 
+    [Header("Audio")]
+    public string[] ignitionSounds = { "X-34_ignition" };
+    public string[] shutdownSounds = { "X-34_shutoff" };
+    public string engineSound = "x34_engine";
+    [Tooltip("3D audible radius of the vehicle sounds (metres).")]
+    public float soundDistance = 100f;
+    public float soundVolume = 0.7f;
+    [Tooltip("Engine loop pitch at rest / at max speed.")]
+    public float engineIdlePitch = 0.85f;
+    public float engineMaxPitch = 1.8f;
+
+    [Header("Ground FX")]
+    [Tooltip("Effect left behind while driving, from VehiclesTypes.json.")]
+    public string dustTrailEffect = "SandDustTrail";
+
     public bool Occupied { get; private set; }
     public float CurrentSpeed { get; private set; }
 
     private LandingZone boardingZone;
     private float heading;
+    // bounds.min.y - transform.position.y, cached once after spawning so the
+    // hover height is measured from the hull underside instead of the pivot.
+    private float bottomOffset;
+
+    // Real physics body: MovePosition in FixedUpdate gives us collision
+    // response against houses/props while keeping the scripted hover height.
+    private Rigidbody body;
+    private Collider[] ownColliders;
+    private Vector3 targetPosition;
+    private Quaternion targetRotation;
+    private bool hasTarget;
+
+    // Terrain tiles are sampled for hover but must not block the hull; new
+    // streamed tiles are ignored as soon as the ground raycast sees them.
+    private readonly HashSet<Collider> ignoredTerrain = new HashSet<Collider>();
+    private readonly HashSet<Collider> terrainHits = new HashSet<Collider>();
+
+    private AudioSource engineSource;
+    private bool engineRunning;
+    private VehicleDustTrail dustTrail;
 
     public static PilotableVehicle FindNearest(Vector3 worldPosition)
     {
@@ -69,6 +108,125 @@ public class PilotableVehicle : MonoBehaviour
     private void Awake()
     {
         heading = transform.eulerAngles.y;
+        bottomOffset = CalculateBottomOffset();
+        ownColliders = GetComponentsInChildren<Collider>(true);
+
+        body = GetComponent<Rigidbody>();
+        if (body == null)
+            body = gameObject.AddComponent<Rigidbody>();
+
+        ConfigureRigidbody();
+
+        targetPosition = body.position;
+        targetRotation = body.rotation;
+    }
+
+    private void ConfigureRigidbody()
+    {
+        body.isKinematic = false;
+        body.useGravity = false;
+        body.mass = 100f;
+        body.linearDamping = 0f;
+        body.angularDamping = 7.5f;
+        // Keep the speeder level; yaw is driven explicitly by MoveRotation.
+        body.constraints = RigidbodyConstraints.FreezeRotationX
+            | RigidbodyConstraints.FreezeRotationZ;
+        body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+        body.interpolation = RigidbodyInterpolation.Interpolate;
+        body.detectCollisions = true;
+    }
+
+    // The JSON value is a clearance above ground, clamped by maxAltitude.
+    private float GetHoverHeight()
+    {
+        float ceiling = Mathf.Max(0f, maxAltitude);
+        return ceiling > 0f ? Mathf.Clamp(hoverHeight, 0f, ceiling) : Mathf.Max(0f, hoverHeight);
+    }
+
+    // Distance from the prefab pivot down to the lowest hull point. Only
+    // visible geometry counts: boarding rings, particle FX and audio objects
+    // must not change the hover clearance.
+    private float CalculateBottomOffset()
+    {
+        Bounds bounds = new Bounds(transform.position, Vector3.zero);
+        bool hasBounds = false;
+
+        foreach (Renderer renderer in GetComponentsInChildren<Renderer>(true))
+        {
+            if (renderer == null || renderer is ParticleSystemRenderer
+                || renderer is TrailRenderer || renderer is LineRenderer)
+            {
+                continue;
+            }
+
+            if (hasBounds == false)
+            {
+                bounds = renderer.bounds;
+                hasBounds = true;
+            }
+            else
+            {
+                bounds.Encapsulate(renderer.bounds);
+            }
+        }
+
+        return hasBounds ? bounds.min.y - transform.position.y : 0f;
+    }
+
+    // Terrain colliders are only used to sample the ground height. Ignoring
+    // them pairwise stops the rigidbody snagging on tile seams while still
+    // colliding with houses and other props.
+    private void IgnoreTerrainColliders()
+    {
+        if (ownColliders == null || terrainHits.Count == 0)
+            return;
+
+        foreach (Collider tile in terrainHits)
+        {
+            if (tile == null || ignoredTerrain.Add(tile) == false)
+                continue;
+
+            foreach (Collider own in ownColliders)
+            {
+                if (own != null)
+                    Physics.IgnoreCollision(own, tile, true);
+            }
+        }
+    }
+
+    // Schedules the hover pose; the rigidbody applies it in FixedUpdate.
+    private void ScheduleHoverTarget()
+    {
+        Vector3 position = body != null ? body.position : transform.position;
+        terrainHits.Clear();
+        float ground = SampleGroundHeight(position, terrainHits);
+        IgnoreTerrainColliders();
+
+        if (float.IsNaN(ground) == false)
+            position.y = ground + GetHoverHeight() - bottomOffset;
+
+        targetPosition = position;
+        targetRotation = body != null ? body.rotation : transform.rotation;
+        hasTarget = true;
+    }
+
+    private void FixedUpdate()
+    {
+        if (body == null)
+            return;
+
+        // Collisions must never tip the speeder; yaw is fully scripted.
+        body.angularVelocity = Vector3.zero;
+
+        if (hasTarget == false)
+            ScheduleHoverTarget();
+
+        body.MovePosition(targetPosition);
+        body.MoveRotation(targetRotation);
+        hasTarget = false;
+
+        if (engineRunning && engineSource != null)
+            engineSource.transform.position = body.position;
     }
 
     private void Start()
@@ -76,13 +234,24 @@ public class PilotableVehicle : MonoBehaviour
         if (vehicles.Contains(this) == false)
             vehicles.Add(this);
 
+        ScheduleHoverTarget();
         CreateBoardingZone();
         RefreshBoardingZone();
+
+        if (!string.IsNullOrEmpty(dustTrailEffect))
+            EnsureDustTrail();
     }
 
     private void OnDestroy()
     {
         vehicles.Remove(this);
+        StopEngineLoop();
+
+        if (dustTrail != null)
+        {
+            Destroy(dustTrail.gameObject);
+            dustTrail = null;
+        }
 
         if (boardingZone != null)
         {
@@ -96,6 +265,22 @@ public class PilotableVehicle : MonoBehaviour
         // Only an empty vehicle invites the player to climb aboard.
         if (Occupied == false)
             RefreshBoardingZone();
+
+        // Terrain streams in/out under the vehicle: re-sample every frame so
+        // it stays one metre above the ground even with nobody driving.
+        // Drive() may already have queued this frame's movement target.
+        if (hasTarget == false)
+            ScheduleHoverTarget();
+
+        // A domain reload, source pool reset or interrupted Play session can
+        // leave the loop object alive but silent. Keep it playing while the
+        // vehicle is occupied.
+        if (Occupied == true && engineRunning == true && engineSource != null
+            && engineSource.clip != null && engineSource.isPlaying == false)
+        {
+            engineSource.UnPause();
+            engineSource.Play();
+        }
     }
 
     private void CreateBoardingZone()
@@ -128,6 +313,16 @@ public class PilotableVehicle : MonoBehaviour
         boardingZone.Show(new Vector3(transform.position.x, ground, transform.position.z), ground);
     }
 
+    private void EnsureDustTrail()
+    {
+        if (dustTrail != null)
+            return;
+
+        GameObject fxGO = new GameObject("VehicleDustTrail_" + gameObject.name);
+        dustTrail = fxGO.AddComponent<VehicleDustTrail>();
+        dustTrail.Initialize(dustTrailEffect, transform);
+    }
+
     // Called by GroundCharacterController when the player boards / leaves.
     public void SetOccupied(bool occupied)
     {
@@ -141,11 +336,165 @@ public class PilotableVehicle : MonoBehaviour
             if (boardingZone != null)
                 boardingZone.Hide();
 
+            StartVehicleAudio();
             return;
         }
 
+        StopVehicleAudio();
         CurrentSpeed = 0f;
+
+        if (dustTrail != null)
+            dustTrail.Stop();
+
         RefreshBoardingZone();
+    }
+
+    // Copies the handling data from VehiclesTypes.json. Only positive values
+    // override the component defaults, so partial/legacy entries stay safe.
+    public void ApplyDefinition(VehicleType def)
+    {
+        if (def == null)
+            return;
+
+        if (!string.IsNullOrEmpty(def.displayName))
+            displayName = def.displayName;
+        if (def.boardRadius > 0f) boardRadius = def.boardRadius;
+        if (def.hoverHeight > 0f) hoverHeight = def.hoverHeight;
+        if (def.maxAltitude > 0f) maxAltitude = def.maxAltitude;
+        // JSON stores the player-facing km/h value; Drive works in m/s.
+        if (def.maxSpeedKmh > 0f) maxSpeed = def.maxSpeedKmh / 3.6f;
+        else if (def.maxSpeed > 0f) maxSpeed = def.maxSpeed;
+        if (def.reverseSpeed > 0f) reverseSpeed = def.reverseSpeed;
+        if (def.acceleration > 0f) acceleration = def.acceleration;
+        if (def.brakeStrength > 0f) brakeStrength = def.brakeStrength;
+        if (def.turnSpeed > 0f) turnSpeed = def.turnSpeed;
+        if (def.boostMultiplier > 0f) boostMultiplier = def.boostMultiplier;
+
+        if (def.ignitionSounds != null && def.ignitionSounds.Length > 0) ignitionSounds = def.ignitionSounds;
+        if (def.shutdownSounds != null && def.shutdownSounds.Length > 0) shutdownSounds = def.shutdownSounds;
+        if (!string.IsNullOrEmpty(def.engineSound)) engineSound = def.engineSound;
+        if (!string.IsNullOrEmpty(def.dustTrailEffect)) dustTrailEffect = def.dustTrailEffect;
+        if (def.soundDistance > 0f) soundDistance = def.soundDistance;
+        if (def.soundVolume > 0f) soundVolume = def.soundVolume;
+        if (def.engineIdlePitch > 0f) engineIdlePitch = def.engineIdlePitch;
+        if (def.engineMaxPitch > 0f) engineMaxPitch = def.engineMaxPitch;
+    }
+
+    private void StartVehicleAudio()
+    {
+        PlayRandomOneShot(ignitionSounds);
+
+        if (string.IsNullOrEmpty(engineSound))
+            return;
+
+        AudioClip clip = LoadVehicleClip(engineSound);
+        if (clip == null)
+            return;
+
+        if (engineSource == null)
+        {
+            GameObject audioGO = new GameObject("VehicleEngineAudio");
+            audioGO.transform.SetParent(transform, false);
+            engineSource = audioGO.AddComponent<AudioSource>();
+            engineSource.playOnAwake = false;
+            engineSource.loop = true;
+            engineSource.spatialBlend = 1f;
+            engineSource.rolloffMode = AudioRolloffMode.Linear;
+            engineSource.minDistance = 1f;
+            engineSource.dopplerLevel = 0f;
+        }
+
+        // Re-apply every time in case the manager was rebuilt during a scene
+        // transition while this vehicle instance survived.
+        Audio audioManager = AudioFunctions.GetAudioManager();
+        if (audioManager != null)
+            AudioFunctions.ConnectAudioMixerGroup(audioManager, engineSource, "External");
+
+        engineSource.clip = clip;
+        engineSource.maxDistance = Mathf.Max(1f, soundDistance);
+        engineSource.volume = Mathf.Clamp01(soundVolume);
+        engineSource.pitch = Mathf.Max(0.01f, engineIdlePitch);
+        engineSource.transform.position = transform.position;
+
+        if (engineSource.isPlaying == false)
+            engineSource.Play();
+
+        engineRunning = true;
+        Debug.Log("[VehicleAudio] engine loop started: " + engineSound
+            + " (3D, volume " + engineSource.volume.ToString("F2") + ")");
+    }
+
+    private void StopVehicleAudio()
+    {
+        StopEngineLoop();
+        PlayRandomOneShot(shutdownSounds);
+    }
+
+    private void StopEngineLoop()
+    {
+        engineRunning = false;
+
+        if (engineSource == null)
+            return;
+
+        engineSource.Stop();
+        engineSource.clip = null;
+    }
+
+    private void PlayRandomOneShot(string[] clipNames)
+    {
+        if (clipNames == null || clipNames.Length == 0)
+            return;
+
+        string clipName = clipNames[UnityEngine.Random.Range(0, clipNames.Length)];
+        AudioClip clip = LoadVehicleClip(clipName);
+        if (clip == null)
+            return;
+
+        GameObject audioGO = new GameObject("VehicleOneShotAudio");
+        audioGO.transform.SetParent(transform, false);
+        audioGO.transform.position = transform.position;
+
+        AudioSource source = audioGO.AddComponent<AudioSource>();
+        source.playOnAwake = false;
+        source.spatialBlend = 1f;
+        source.rolloffMode = AudioRolloffMode.Linear;
+        source.minDistance = 1f;
+        source.maxDistance = Mathf.Max(1f, soundDistance);
+        source.dopplerLevel = 0f;
+        source.volume = Mathf.Clamp01(soundVolume);
+
+        Audio audioManager = AudioFunctions.GetAudioManager();
+        if (audioManager != null)
+            AudioFunctions.ConnectAudioMixerGroup(audioManager, source, "External");
+
+        source.PlayOneShot(clip);
+        Destroy(audioGO, clip.length + 0.1f);
+    }
+
+    private static AudioClip[] cachedVehicleClips;
+
+    private static AudioClip LoadVehicleClip(string clipName)
+    {
+        if (string.IsNullOrEmpty(clipName))
+            return null;
+
+        AudioClip clip = AudioFunctions.GetAudioClip(AudioFunctions.GetAudioManager(), clipName);
+        if (clip != null)
+            return clip;
+
+        // Case-insensitive fallback: the files may use different capitalisation
+        // (e.g. X-34_engine vs x34_engine) and a stale AudioManager clip list.
+        if (cachedVehicleClips == null)
+            cachedVehicleClips = Resources.LoadAll<AudioClip>(OGGetAddress.audioclips);
+
+        foreach (AudioClip candidate in cachedVehicleClips)
+        {
+            if (candidate != null && string.Equals(candidate.name, clipName, System.StringComparison.OrdinalIgnoreCase))
+                return candidate;
+        }
+
+        return null;
     }
 
     // Returns the right-seat anchor authored in the prefab. The fallback keeps
@@ -179,12 +528,18 @@ public class PilotableVehicle : MonoBehaviour
         return position;
     }
 
-    // Drives the vehicle from foot-mode input. No Rigidbody is required: the
-    // speeder follows the terrain and stays level, like a hovering speeder.
+    // Drives the vehicle from foot-mode input. The desired pose is queued here
+    // and applied by FixedUpdate through Rigidbody.MovePosition, so houses and
+    // other props can actually stop the speeder.
     public void Drive(Keyboard keyboard, Gamepad gamepad, float deltaTime)
     {
         if (deltaTime <= 0f)
             return;
+
+        // Spawned vehicles normally build the FX in Start(), but keep this
+        // resilient if Drive() is reached first during a scene transition.
+        if (dustTrail == null && !string.IsNullOrEmpty(dustTrailEffect))
+            EnsureDustTrail();
 
         float throttle = 0f;
         float steer = 0f;
@@ -233,17 +588,44 @@ public class PilotableVehicle : MonoBehaviour
         float steeringAuthority = Mathf.Clamp01(0.25f + Mathf.Abs(CurrentSpeed) / Mathf.Max(maxSpeed, 1f));
         heading += steer * turnSpeed * steeringAuthority * deltaTime;
 
-        Vector3 position = transform.position + transform.forward * (CurrentSpeed * deltaTime);
-        float ground = SampleGroundHeight(position);
+        Quaternion desiredRotation = Quaternion.Euler(0f, heading, 0f);
+        Vector3 current = body != null ? body.position : transform.position;
+        Vector3 position = current + (desiredRotation * Vector3.forward) * (CurrentSpeed * deltaTime);
+
+        terrainHits.Clear();
+        float ground = SampleGroundHeight(position, terrainHits);
+        IgnoreTerrainColliders();
 
         if (float.IsNaN(ground) == false)
-            position.y = ground + hoverHeight;
+        {
+            // Measure from the hull underside, not the pivot, so the visible
+            // gap is the configured one metre at rest and at full speed.
+            position.y = ground + GetHoverHeight() - bottomOffset;
+        }
 
-        transform.rotation = Quaternion.Euler(0f, heading, 0f);
-        transform.position = position;
+        targetPosition = position;
+        targetRotation = desiredRotation;
+        hasTarget = true;
+
+        if (dustTrail != null)
+            dustTrail.UpdateTrail(Mathf.Abs(CurrentSpeed), ground);
+
+        if (engineRunning && engineSource != null)
+        {
+            // Loop pitch follows vehicle speed, from idle to the configured max.
+            float ratio = Mathf.Clamp01(Mathf.Abs(CurrentSpeed) / Mathf.Max(1f, maxSpeed));
+            engineSource.pitch = Mathf.Lerp(engineIdlePitch, engineMaxPitch, ratio);
+            engineSource.volume = Mathf.Clamp01(soundVolume);
+            engineSource.transform.position = body != null ? body.position : transform.position;
+        }
     }
 
     private static float SampleGroundHeight(Vector3 worldPosition)
+    {
+        return SampleGroundHeight(worldPosition, null);
+    }
+
+    private static float SampleGroundHeight(Vector3 worldPosition, HashSet<Collider> terrainColliders)
     {
         Vector3 origin = new Vector3(worldPosition.x, worldPosition.y + 400f, worldPosition.z);
         RaycastHit[] hits = Physics.RaycastAll(origin, Vector3.down, origin.y + 2000f, ~0, QueryTriggerInteraction.Ignore);
@@ -253,6 +635,9 @@ public class PilotableVehicle : MonoBehaviour
         {
             if (hit.transform == null || hit.transform.name.StartsWith("Tile_") == false)
                 continue;
+
+            if (terrainColliders != null && hit.collider != null)
+                terrainColliders.Add(hit.collider);
 
             if (hit.point.y > best)
                 best = hit.point.y;

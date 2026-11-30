@@ -1,10 +1,33 @@
 {
-    "vehicleTypesData": [
-        {
-            "type": "Sandcrawler",
-            "displayName": "Sandcrawler",
-            "prefab": "Sandcrawler",
-            "targetLength": 40.0
-        }
-    ]
+  "vehicleTypesData": [
+    {
+      "type": "Sandcrawler",
+      "displayName": "Sandcrawler",
+      "prefab": "Sandcrawler",
+      "targetLength": 40.0
+    },
+    {
+      "type": "X34_Landspeeder",
+      "displayName": "Speeder X-34",
+      "prefab": "X34_Landspeeder",
+      "targetLength": 4.4,
+      "maxSpeedKmh": 250.0,
+      "reverseSpeed": 10.0,
+      "acceleration": 22.0,
+      "brakeStrength": 40.0,
+      "turnSpeed": 100.0,
+      "boostMultiplier": 1.6,
+      "hoverHeight": 1.0,
+      "maxAltitude": 2.0,
+      "boardRadius": 5.0,
+      "ignitionSounds": ["X-34_ignition"],
+      "shutdownSounds": ["X-34_shutoff"],
+      "engineSound": "X-34_engine",
+      "dustTrailEffect": "SandDustTrail",
+      "soundDistance": 100.0,
+      "soundVolume": 0.3,
+      "engineIdlePitch": 0.85,
+      "engineMaxPitch": 1.8
+    }
+  ]
 }

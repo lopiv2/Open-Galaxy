@@ -26,6 +26,8 @@ public class GroundFootprints : MonoBehaviour
     [Tooltip("If false, footprints are silent (visual only).")]
     public bool footstepAudioEnabled = true;
     public float footstepVolumeScale = 1f;
+    [Tooltip("Full 3D audible radius of a footstep (same idea as creature crawl sounds).")]
+    public float footstepMaxDistance = 100f;
     [Tooltip("Extra volume when running (1 = same as walking).")]
     public float runVolumeBoost = 1.25f;
     [Tooltip("Play a sound every N spawned footprints. 1 = one sound per footprint.")]
@@ -38,6 +40,8 @@ public class GroundFootprints : MonoBehaviour
     private float lastSoundTime = -10f;
 
     private AudioSource footstepSource;
+    private GameObject footstepAudioObject;
+    private Transform listenerTransform;
     private TerrainStreamer streamer;
     private readonly Dictionary<string, AudioClip> clipCache = new Dictionary<string, AudioClip>(System.StringComparer.OrdinalIgnoreCase);
 
@@ -73,6 +77,13 @@ public class GroundFootprints : MonoBehaviour
         }
 
         footprints.Clear();
+
+        if (footstepAudioObject != null)
+        {
+            Destroy(footstepAudioObject);
+            footstepAudioObject = null;
+            footstepSource = null;
+        }
 
         if (material != null)
         {
@@ -255,7 +266,14 @@ public class GroundFootprints : MonoBehaviour
 
     private void PlayFootstep(Vector3 worldPosition, bool isRunning)
     {
-        if (footstepAudioEnabled == false)
+        if (footstepAudioEnabled == false || footstepMaxDistance <= 0f)
+        {
+            return;
+        }
+
+        // Full 3D: skip steps the listener can never hear, like the creature
+        // crawl sounds do with their own distance limit.
+        if (IsOutOfEarshot(worldPosition))
         {
             return;
         }
@@ -294,12 +312,23 @@ public class GroundFootprints : MonoBehaviour
 
         if (footstepSource == null)
         {
-            footstepSource = gameObject.AddComponent<AudioSource>();
-            footstepSource.spatialBlend = 0.35f;
-            footstepSource.rolloffMode = AudioRolloffMode.Linear;
-            footstepSource.maxDistance = 60f;
-            footstepSource.dopplerLevel = 0f;
+            // Dedicated audio object: moving its transform to the step must
+            // never move the creature/character this component belongs to.
+            footstepAudioObject = new GameObject("FootstepAudio");
+            footstepAudioObject.transform.SetParent(transform, false);
+            footstepSource = footstepAudioObject.AddComponent<AudioSource>();
             footstepSource.playOnAwake = false;
+            footstepSource.spatialBlend = 1f;
+            footstepSource.rolloffMode = AudioRolloffMode.Linear;
+            footstepSource.minDistance = 1f;
+            footstepSource.dopplerLevel = 0f;
+
+            // Same mixer bus as the creature crawl/vocalization sounds.
+            Audio audioManager = AudioFunctions.GetAudioManager();
+            if (audioManager != null)
+            {
+                AudioFunctions.ConnectAudioMixerGroup(audioManager, footstepSource, "External");
+            }
         }
 
         float lo = Mathf.Min(pitchMin, pitchMax);
@@ -310,12 +339,32 @@ public class GroundFootprints : MonoBehaviour
             hi = 1.08f;
         }
 
+        footstepSource.maxDistance = Mathf.Max(1f, footstepMaxDistance);
         footstepSource.pitch = Random.Range(lo, hi);
         float runBoost = isRunning ? Mathf.Max(0.1f, runVolumeBoost) : 1f;
-        footstepSource.volume = Mathf.Clamp01(volume * footstepVolumeScale * runBoost * Random.Range(0.9f, 1.1f));
-        footstepSource.PlayOneShot(clip);
+        float playedVolume = Mathf.Clamp01(volume * footstepVolumeScale * runBoost * Random.Range(0.9f, 1.1f));
+        footstepSource.transform.position = worldPosition;
+        footstepSource.volume = 1f;
+        footstepSource.PlayOneShot(clip, playedVolume);
         footprintsSinceLastSound = 0;
         lastSoundTime = Time.time;
+    }
+
+    private bool IsOutOfEarshot(Vector3 worldPosition)
+    {
+        if (listenerTransform == null)
+        {
+            AudioListener listener = FindAnyObjectByType<AudioListener>();
+            listenerTransform = listener != null ? listener.transform : null;
+        }
+
+        if (listenerTransform == null)
+        {
+            return false;
+        }
+
+        float max = Mathf.Max(1f, footstepMaxDistance);
+        return (listenerTransform.position - worldPosition).sqrMagnitude > max * max;
     }
 
     private TerrainStreamer GetStreamer()

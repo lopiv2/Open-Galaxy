@@ -1097,6 +1097,67 @@ public static class HudFunctions
             labelColor.a = autoaimOn ? (autoaimAssisting ? 0.85f : 0.35f) : 0f;
             hud.autoaimLabel.color = labelColor;
         }
+
+        //Gun convergence reticle (ported from Hud_Old.DisplayReticule):
+        //in thirdperson the guns converge at interceptDistance (or 500m with
+        //no target), so project that world point to screen. In cockpit view
+        //it stays centred.
+        if (hud.mainCamera == null)
+        {
+            OGCamera ogCam = OGCameraFunctions.GetOGCamera();
+
+            if (ogCam != null && ogCam.mainCamera != null)
+            {
+                hud.mainCamera = ogCam.mainCamera.GetComponent<Camera>();
+            }
+        }
+
+        if (ship != null && hud.mainCamera != null)
+        {
+            string viewType = "thirdperson";
+
+            OGCamera ogCam = OGCameraFunctions.GetOGCamera();
+
+            if (ogCam != null && string.IsNullOrEmpty(ogCam.viewType) == false)
+            {
+                viewType = ogCam.viewType;
+            }
+
+            if (viewType == "thirdperson")
+            {
+                float gunDistance = 500f;
+
+                if (ship.targetingSystem != null)
+                {
+                    if (ship.targetingSystem.target != null)
+                    {
+                        gunDistance = ship.targetingSystem.interceptDistance;
+                    }
+                    else
+                    {
+                        gunDistance = 500f;
+                    }
+                }
+
+                Vector3 reticuleWorld = ship.transform.position + (ship.transform.forward * gunDistance);
+                Vector3 screenPosition = hud.mainCamera.WorldToScreenPoint(reticuleWorld);
+                hud.crosshair.transform.position = new Vector2(screenPosition.x, screenPosition.y);
+
+                if (hud.crosshairLocked != null)
+                {
+                    hud.crosshairLocked.transform.position = new Vector2(screenPosition.x, screenPosition.y);
+                }
+            }
+            else
+            {
+                hud.crosshair.transform.localPosition = new Vector2(0f, 0f);
+
+                if (hud.crosshairLocked != null)
+                {
+                    hud.crosshairLocked.transform.localPosition = new Vector2(0f, 0f);
+                }
+            }
+        }
     }
 
     //Torpedoes, missiles and bombs are the ordnance types that can show a lock reticle.

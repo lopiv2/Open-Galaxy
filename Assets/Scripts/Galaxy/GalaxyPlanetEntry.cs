@@ -396,6 +396,7 @@ public class GalaxyPlanetEntry : MonoBehaviour
 
         SpawnTerrain(scene);
         SpawnCloudDeck(mainShip.transform.position, activeCloud);
+        ApplyPlanetWeatherAndTime(scene);
 
         // Let TerrainStreamer build tiles and physics cook their colliders
         // before sampling the ground below the spawn point.
@@ -1265,6 +1266,83 @@ public class GalaxyPlanetEntry : MonoBehaviour
 
     // Roof per planetType from PlanetTypes.json. Unknown/missing fields fall
     // back to the old Tatooine look so existing saves keep working.
+    private void ApplyPlanetWeatherAndTime(Scene scene)
+    {
+        StarSystem system = GetStarSystem(scene.currentLocation);
+        PlanetType def = GetPlanetTypeDef(system != null ? system.planetType : null);
+
+        // Weather
+        string wType = system != null && !string.IsNullOrEmpty(system.weatherType) ? system.weatherType : (def != null ? def.defaultWeather : "clear");
+        float wInt = system != null && system.weatherIntensity > 0f ? system.weatherIntensity : (def != null && def.defaultWeatherIntensity > 0f ? def.defaultWeatherIntensity : 0.5f);
+        int wSeed = system != null && system.weatherSeed != 0 ? system.weatherSeed : (system != null ? system.seed : 0);
+
+        // Multiple weather options (weighted) if provided
+        if (system != null && system.weatherOptions != null && system.weatherOptions.Length > 0)
+        {
+            float total = 0f;
+            for (int i = 0; i < system.weatherOptions.Length; i++)
+            {
+                if (system.weatherOptions[i] != null)
+                    total += Mathf.Max(0f, system.weatherOptions[i].weight);
+            }
+            if (total > 0f)
+            {
+                UnityEngine.Random.InitState(wSeed == 0 ? 12345 : wSeed);
+                float r = UnityEngine.Random.Range(0f, total);
+                float acc = 0f;
+                for (int i = 0; i < system.weatherOptions.Length; i++)
+                {
+                    WeatherOption opt = system.weatherOptions[i];
+                    if (opt == null) continue;
+                    acc += Mathf.Max(0f, opt.weight);
+                    if (r <= acc)
+                    {
+                        wType = opt.type;
+                        if (opt.intensity > 0f) wInt = Mathf.Clamp01(opt.intensity);
+                        break;
+                    }
+                }
+            }
+        }
+
+        PlanetWeatherController.WeatherSettings ws = new PlanetWeatherController.WeatherSettings();
+        ws.intensity = wInt;
+        ws.seed = wSeed;
+        ws.auto = system != null && system.weatherAuto;
+
+        string wt = (wType ?? "clear").Trim().ToLowerInvariant();
+        switch (wt)
+        {
+            case "sunny": ws.type = PlanetWeatherController.WeatherType.Sunny; break;
+            case "cloudy": ws.type = PlanetWeatherController.WeatherType.Cloudy; break;
+            case "rain": ws.type = PlanetWeatherController.WeatherType.Rain; break;
+            case "snow": ws.type = PlanetWeatherController.WeatherType.Snow; break;
+            case "sandstorm":
+            case "tormenta":
+            case "tormenta de arena":
+                ws.type = PlanetWeatherController.WeatherType.Sandstorm; break;
+            default: ws.type = PlanetWeatherController.WeatherType.Clear; break;
+        }
+
+        PlanetWeatherController weather = PlanetWeatherController.Ensure(scene);
+        weather.ApplySettings(ws, scene);
+
+        // Time
+        string mode = system != null && !string.IsNullOrEmpty(system.timeOfDayMode) ? system.timeOfDayMode : (def != null ? def.defaultTimeOfDayMode : "fixed");
+        float tod = system != null && system.timeOfDay > 0f ? Mathf.Repeat(system.timeOfDay, 1f) : (def != null && def.defaultTimeOfDay > 0f ? Mathf.Repeat(def.defaultTimeOfDay, 1f) : 0.5f);
+        float dayLen = system != null && system.dayLengthSeconds > 0f ? system.dayLengthSeconds : (def != null && def.defaultDayLengthSeconds > 0f ? def.defaultDayLengthSeconds : 600f);
+        int tSeed = system != null && system.timeSeed != 0 ? system.timeSeed : (system != null ? system.seed : 0);
+
+        PlanetDayNightController.TimeSettings ts = new PlanetDayNightController.TimeSettings();
+        ts.isCycle = string.Equals(mode, "cycle", System.StringComparison.OrdinalIgnoreCase);
+        ts.timeOfDay = tod;
+        ts.dayLengthSeconds = dayLen;
+        ts.timeSeed = tSeed;
+
+        PlanetDayNightController dn = PlanetDayNightController.Ensure(scene);
+        dn.ApplySettings(ts, scene);
+    }
+
     private static CloudProfile GetCloudProfile(string planetName)
     {
         CloudProfile fallback = new CloudProfile

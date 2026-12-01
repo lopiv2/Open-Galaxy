@@ -29196,6 +29196,19 @@
       "planetDistance": 50.0,
       "terrainTexture": "dune",
       "detailTexture": "dune_detail",
+      "weatherType": "sandstorm",
+      "weatherIntensity": 0.55,
+      "weatherSeed": 8751,
+      "weatherAuto": true,
+      "weatherOptions": [
+        { "type": "clear", "weight": 2.0, "intensity": 0.2 },
+        { "type": "sandstorm", "weight": 2.0, "intensity": 0.7 },
+        { "type": "cloudy", "weight": 1.0, "intensity": 0.5 }
+      ],
+      "timeOfDayMode": "fixed",
+      "timeOfDay": 0.55,
+      "dayLengthSeconds": 600,
+      "timeSeed": 8751,
       "landingDust": {
         "enabled": true,
         "color": "#D9C39A",

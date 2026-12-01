@@ -15,6 +15,8 @@ public struct PlanetPropPlacement
     public string siteId;
     public string mode;
     public bool pilotable;
+    // Impact surface override (placement wins over the PropsTypes catalog).
+    public string surfaceMaterial;
 }
 
 // Shared rules for interpreting PlanetPOIs.json:
@@ -170,7 +172,8 @@ public static class PlanetContentUtility
                 scaleMul = scaleMul,
                 siteId = prop.site,
                 mode = "legacy",
-                pilotable = prop.pilotable
+                pilotable = prop.pilotable,
+                surfaceMaterial = prop.surfaceMaterial
             });
         }
 
@@ -277,7 +280,8 @@ public static class PlanetContentUtility
                 scaleMul = scaleMul,
                 siteId = siteId,
                 mode = rule.mode,
-                pilotable = rule.pilotable
+                pilotable = rule.pilotable,
+                surfaceMaterial = rule.surfaceMaterial
             });
         }
     }
@@ -343,7 +347,8 @@ public static class PlanetContentUtility
                 scaleMul = scaleMul,
                 siteId = siteId,
                 mode = rule.mode,
-                pilotable = rule.pilotable
+                pilotable = rule.pilotable,
+                surfaceMaterial = rule.surfaceMaterial
             });
         }
 

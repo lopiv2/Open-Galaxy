@@ -42,36 +42,46 @@ public class PilotableVehicle : MonoBehaviour
     [Tooltip("Engine loop pitch at rest / at max speed.")]
     public float engineIdlePitch = 0.85f;
     public float engineMaxPitch = 1.8f;
+    [Tooltip("Global playback multiplier for the engine clip. Set it to Animation speed to match the walk cycle.")]
+    public float enginePlaybackSpeed = 1f;
 
     [Header("Ground FX")]
     [Tooltip("Effect left behind while driving, from VehiclesTypes.json.")]
     public string dustTrailEffect = "SandDustTrail";
 
-    public bool Occupied { get; private set; }
-    public float CurrentSpeed { get; private set; }
+    [Header("Vehicle type")]
+    [Tooltip("hover = landspeeder-style flight, walker = ground vehicle with walk animation and reticle-aimed cannons.")]
+    public string movementType = "hover";
 
-    private LandingZone boardingZone;
-    private float heading;
+    public bool Occupied { get; private set; }
+    public float CurrentSpeed { get; protected set; }
+
+    // Hover vehicles keep their engine loop alive the whole time they are
+    // occupied. Walkers override this so the loop follows movement instead.
+    protected virtual bool EngineLoopFollowsMovement { get { return false; } }
+
+    protected LandingZone boardingZone;
+    protected float heading;
     // bounds.min.y - transform.position.y, cached once after spawning so the
     // hover height is measured from the hull underside instead of the pivot.
-    private float bottomOffset;
+    protected float bottomOffset;
 
     // Real physics body: MovePosition in FixedUpdate gives us collision
     // response against houses/props while keeping the scripted hover height.
-    private Rigidbody body;
-    private Collider[] ownColliders;
-    private Vector3 targetPosition;
-    private Quaternion targetRotation;
-    private bool hasTarget;
+    protected Rigidbody body;
+    protected Collider[] ownColliders;
+    protected Vector3 targetPosition;
+    protected Quaternion targetRotation;
+    protected bool hasTarget;
 
     // Terrain tiles are sampled for hover but must not block the hull; new
     // streamed tiles are ignored as soon as the ground raycast sees them.
-    private readonly HashSet<Collider> ignoredTerrain = new HashSet<Collider>();
-    private readonly HashSet<Collider> terrainHits = new HashSet<Collider>();
+    protected readonly HashSet<Collider> ignoredTerrain = new HashSet<Collider>();
+    protected readonly HashSet<Collider> terrainHits = new HashSet<Collider>();
 
-    private AudioSource engineSource;
-    private bool engineRunning;
-    private VehicleDustTrail dustTrail;
+    protected AudioSource engineSource;
+    protected bool engineRunning;
+    protected VehicleDustTrail dustTrail;
 
     public static PilotableVehicle FindNearest(Vector3 worldPosition)
     {
@@ -105,7 +115,7 @@ public class PilotableVehicle : MonoBehaviour
         return delta.sqrMagnitude <= boardRadius * boardRadius;
     }
 
-    private void Awake()
+    protected virtual void Awake()
     {
         heading = transform.eulerAngles.y;
         bottomOffset = CalculateBottomOffset();
@@ -121,7 +131,7 @@ public class PilotableVehicle : MonoBehaviour
         targetRotation = body.rotation;
     }
 
-    private void ConfigureRigidbody()
+    protected virtual void ConfigureRigidbody()
     {
         body.isKinematic = false;
         body.useGravity = false;
@@ -137,7 +147,7 @@ public class PilotableVehicle : MonoBehaviour
     }
 
     // The JSON value is a clearance above ground, clamped by maxAltitude.
-    private float GetHoverHeight()
+    protected virtual float GetHoverHeight()
     {
         float ceiling = Mathf.Max(0f, maxAltitude);
         return ceiling > 0f ? Mathf.Clamp(hoverHeight, 0f, ceiling) : Mathf.Max(0f, hoverHeight);
@@ -146,7 +156,7 @@ public class PilotableVehicle : MonoBehaviour
     // Distance from the prefab pivot down to the lowest hull point. Only
     // visible geometry counts: boarding rings, particle FX and audio objects
     // must not change the hover clearance.
-    private float CalculateBottomOffset()
+    protected virtual float CalculateBottomOffset()
     {
         Bounds bounds = new Bounds(transform.position, Vector3.zero);
         bool hasBounds = false;
@@ -176,7 +186,7 @@ public class PilotableVehicle : MonoBehaviour
     // Terrain colliders are only used to sample the ground height. Ignoring
     // them pairwise stops the rigidbody snagging on tile seams while still
     // colliding with houses and other props.
-    private void IgnoreTerrainColliders()
+    protected virtual void IgnoreTerrainColliders()
     {
         if (ownColliders == null || terrainHits.Count == 0)
             return;
@@ -195,7 +205,7 @@ public class PilotableVehicle : MonoBehaviour
     }
 
     // Schedules the hover pose; the rigidbody applies it in FixedUpdate.
-    private void ScheduleHoverTarget()
+    protected virtual void ScheduleHoverTarget()
     {
         Vector3 position = body != null ? body.position : transform.position;
         terrainHits.Clear();
@@ -210,7 +220,7 @@ public class PilotableVehicle : MonoBehaviour
         hasTarget = true;
     }
 
-    private void FixedUpdate()
+    protected virtual void FixedUpdate()
     {
         if (body == null)
             return;
@@ -229,7 +239,7 @@ public class PilotableVehicle : MonoBehaviour
             engineSource.transform.position = body.position;
     }
 
-    private void Start()
+    protected virtual void Start()
     {
         if (vehicles.Contains(this) == false)
             vehicles.Add(this);
@@ -260,7 +270,7 @@ public class PilotableVehicle : MonoBehaviour
         }
     }
 
-    private void Update()
+    protected virtual void Update()
     {
         // Only an empty vehicle invites the player to climb aboard.
         if (Occupied == false)
@@ -275,7 +285,8 @@ public class PilotableVehicle : MonoBehaviour
         // A domain reload, source pool reset or interrupted Play session can
         // leave the loop object alive but silent. Keep it playing while the
         // vehicle is occupied.
-        if (Occupied == true && engineRunning == true && engineSource != null
+        if (EngineLoopFollowsMovement == false
+            && Occupied == true && engineRunning == true && engineSource != null
             && engineSource.clip != null && engineSource.isPlaying == false)
         {
             engineSource.UnPause();
@@ -283,7 +294,7 @@ public class PilotableVehicle : MonoBehaviour
         }
     }
 
-    private void CreateBoardingZone()
+    protected virtual void CreateBoardingZone()
     {
         GameObject zoneGO = new GameObject("VehicleBoardingZone_" + displayName);
         Scene scene = SceneFunctions.GetScene();
@@ -296,7 +307,7 @@ public class PilotableVehicle : MonoBehaviour
         boardingZone.color = boardRingColor;
     }
 
-    private void RefreshBoardingZone()
+    protected virtual void RefreshBoardingZone()
     {
         if (boardingZone == null || Occupied == true)
             return;
@@ -313,7 +324,7 @@ public class PilotableVehicle : MonoBehaviour
         boardingZone.Show(new Vector3(transform.position.x, ground, transform.position.z), ground);
     }
 
-    private void EnsureDustTrail()
+    protected virtual void EnsureDustTrail()
     {
         if (dustTrail != null)
             return;
@@ -324,7 +335,7 @@ public class PilotableVehicle : MonoBehaviour
     }
 
     // Called by GroundCharacterController when the player boards / leaves.
-    public void SetOccupied(bool occupied)
+    public virtual void SetOccupied(bool occupied)
     {
         Occupied = occupied;
 
@@ -351,11 +362,13 @@ public class PilotableVehicle : MonoBehaviour
 
     // Copies the handling data from VehiclesTypes.json. Only positive values
     // override the component defaults, so partial/legacy entries stay safe.
-    public void ApplyDefinition(VehicleType def)
+    public virtual void ApplyDefinition(VehicleType def)
     {
         if (def == null)
             return;
 
+        if (!string.IsNullOrEmpty(def.movementType))
+            movementType = def.movementType;
         if (!string.IsNullOrEmpty(def.displayName))
             displayName = def.displayName;
         if (def.boardRadius > 0f) boardRadius = def.boardRadius;
@@ -378,6 +391,15 @@ public class PilotableVehicle : MonoBehaviour
         if (def.soundVolume > 0f) soundVolume = def.soundVolume;
         if (def.engineIdlePitch > 0f) engineIdlePitch = def.engineIdlePitch;
         if (def.engineMaxPitch > 0f) engineMaxPitch = def.engineMaxPitch;
+        if (def.enginePlaybackSpeed > 0f) enginePlaybackSpeed = def.enginePlaybackSpeed;
+    }
+
+    // Applies the tunable playback multiplier to the idle/max pitch curve, so
+    // the engine clip can be sped up or slowed down to match the walk cycle.
+    protected float EnginePitch(float speedRatio)
+    {
+        float pitch = Mathf.Lerp(engineIdlePitch, engineMaxPitch, Mathf.Clamp01(speedRatio));
+        return Mathf.Max(0.01f, pitch * Mathf.Max(0.01f, enginePlaybackSpeed));
     }
 
     private void StartVehicleAudio()
@@ -413,15 +435,16 @@ public class PilotableVehicle : MonoBehaviour
         engineSource.clip = clip;
         engineSource.maxDistance = Mathf.Max(1f, soundDistance);
         engineSource.volume = Mathf.Clamp01(soundVolume);
-        engineSource.pitch = Mathf.Max(0.01f, engineIdlePitch);
+        engineSource.pitch = EnginePitch(0f);
         engineSource.transform.position = transform.position;
 
-        if (engineSource.isPlaying == false)
+        if (EngineLoopFollowsMovement == false && engineSource.isPlaying == false)
             engineSource.Play();
 
         engineRunning = true;
-        Debug.Log("[VehicleAudio] engine loop started: " + engineSound
-            + " (3D, volume " + engineSource.volume.ToString("F2") + ")");
+        Debug.Log("[VehicleAudio] engine loop " + (EngineLoopFollowsMovement == true ? "armed" : "started")
+            + ": " + engineSound + " (3D, volume " + engineSource.volume.ToString("F2")
+            + ", playback x" + enginePlaybackSpeed.ToString("F2") + ")");
     }
 
     private void StopVehicleAudio()
@@ -499,7 +522,7 @@ public class PilotableVehicle : MonoBehaviour
 
     // Returns the right-seat anchor authored in the prefab. The fallback keeps
     // older prefabs usable if the anchor has not been added yet.
-    public Transform GetDriverSeat()
+    public virtual Transform GetDriverSeat()
     {
         Transform seat = transform.Find("DriverSeatRight");
 
@@ -517,7 +540,7 @@ public class PilotableVehicle : MonoBehaviour
     }
 
     // Places the character beside the door, on the terrain, when dismounting.
-    public Vector3 GetDismountPosition()
+    public virtual Vector3 GetDismountPosition()
     {
         Vector3 position = transform.position + transform.right * (boardRadius * 0.55f);
         float ground = SampleGroundHeight(position);
@@ -531,7 +554,7 @@ public class PilotableVehicle : MonoBehaviour
     // Drives the vehicle from foot-mode input. The desired pose is queued here
     // and applied by FixedUpdate through Rigidbody.MovePosition, so houses and
     // other props can actually stop the speeder.
-    public void Drive(Keyboard keyboard, Gamepad gamepad, float deltaTime)
+    public virtual void Drive(Keyboard keyboard, Gamepad gamepad, float deltaTime)
     {
         if (deltaTime <= 0f)
             return;
@@ -614,18 +637,18 @@ public class PilotableVehicle : MonoBehaviour
         {
             // Loop pitch follows vehicle speed, from idle to the configured max.
             float ratio = Mathf.Clamp01(Mathf.Abs(CurrentSpeed) / Mathf.Max(1f, maxSpeed));
-            engineSource.pitch = Mathf.Lerp(engineIdlePitch, engineMaxPitch, ratio);
+            engineSource.pitch = EnginePitch(ratio);
             engineSource.volume = Mathf.Clamp01(soundVolume);
             engineSource.transform.position = body != null ? body.position : transform.position;
         }
     }
 
-    private static float SampleGroundHeight(Vector3 worldPosition)
+    protected static float SampleGroundHeight(Vector3 worldPosition)
     {
         return SampleGroundHeight(worldPosition, null);
     }
 
-    private static float SampleGroundHeight(Vector3 worldPosition, HashSet<Collider> terrainColliders)
+    protected static float SampleGroundHeight(Vector3 worldPosition, HashSet<Collider> terrainColliders)
     {
         Vector3 origin = new Vector3(worldPosition.x, worldPosition.y + 400f, worldPosition.z);
         RaycastHit[] hits = Physics.RaycastAll(origin, Vector3.down, origin.y + 2000f, ~0, QueryTriggerInteraction.Ignore);

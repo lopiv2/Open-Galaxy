@@ -130,6 +130,18 @@ public static class GalaxyPlanetTestTool
                 yield break;
             }
 
+            // Acerca la nave al AT-ST para no tener que volar hasta allí:
+            // el prop pilota en 2140,1540 (PlanetPOIs) y el gate de entrada
+            // está en 0,0. Espera a que spawnee y deja la nave a ~20 m.
+            yield return StartCoroutine(MoveShipNearAtst(scene));
+
+            scene = SceneFunctions.GetScene();
+
+            if (scene == null || scene.mainShip == null)
+            {
+                yield break;
+            }
+
             // Espera a las tiles bajo la nave manteniéndola quieta.
             float groundY = float.NaN;
             elapsed = 0f;
@@ -220,6 +232,50 @@ public static class GalaxyPlanetTestTool
                 flight.thrustSpeed = 0f;
                 flight.thrustInput = 0f;
             }
+        }
+
+        // El test a pie aterriza en el gate (0,0) y el AT-ST está en
+        // 2140,1540: a 2.6 km a pie. Mueve la nave junto al AT-ST antes de
+        // medir el suelo y aterrizar, para probar el walker nada más bajar.
+        private static IEnumerator MoveShipNearAtst(Scene scene)
+        {
+            GameObject atst = null;
+            float waited = 0f;
+
+            while (atst == null && waited < 30f)
+            {
+                atst = GameObject.Find("POIProp_ATST");
+
+                if (atst == null)
+                {
+                    waited += 0.5f;
+                    yield return new WaitForSeconds(0.5f);
+                }
+            }
+
+            scene = SceneFunctions.GetScene();
+
+            if (scene == null || scene.mainShip == null)
+            {
+                yield break;
+            }
+
+            Vector3 target;
+            if (atst != null)
+            {
+                Vector3 p = atst.transform.position;
+                target = new Vector3(p.x - 15f, scene.mainShip.transform.position.y, p.z - 15f);
+                Debug.Log("[PlanetTest] Nave junto al AT-ST en " + p + ".");
+            }
+            else
+            {
+                Debug.LogWarning("[PlanetTest] Sin POIProp_ATST, aterrizo en el gate.");
+                yield break;
+            }
+
+            scene.mainShip.transform.position = target;
+            HoldShipStill(scene);
+            yield return null;
         }
 
         // Mismo criterio que SoftLanding: solo las tiles cuentan como suelo.

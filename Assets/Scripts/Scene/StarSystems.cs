@@ -1,6 +1,14 @@
 using System.Collections.Generic;
 
 [System.Serializable]
+public class WeatherOption
+{
+    public string type;
+    public float weight;
+    public float intensity;
+}
+
+[System.Serializable]
 public class StarSystem
 {
     public string Planet;
@@ -50,6 +58,17 @@ public class StarSystem
     public float cloudThickness;
     public int cloudPuffs;
     public float cloudWhiteout;
+    // Weather (optional). If empty/clear, runtime falls back to planetType defaults.
+    public string weatherType;
+    public float weatherIntensity;
+    public int weatherSeed;
+    public bool weatherAuto;
+    public WeatherOption[] weatherOptions;
+    // Day/night cycle (optional).
+    public string timeOfDayMode; // fixed | cycle
+    public float timeOfDay; // 0..1 when fixed
+    public float dayLengthSeconds;
+    public int timeSeed;
     public string faction;
     public float planetDistance;
     public List<StarSystemSun> suns;

@@ -266,7 +266,8 @@ public class PlanetNavigation : MonoBehaviour
         {
             yield return StartCoroutine(SpawnPropInstance(
                 placement.type, placement.x, placement.z,
-                placement.rotY, placement.scaleMul, placement.pilotable));
+                placement.rotY, placement.scaleMul, placement.pilotable,
+                placement.surfaceMaterial));
             scene = SceneFunctions.GetScene();
 
             if (scene == null)
@@ -281,7 +282,7 @@ public class PlanetNavigation : MonoBehaviour
 
     // Waits for the tile under (x, z), then spawns one ground-clamped prop.
     private IEnumerator SpawnPropInstance(string propType, float x, float z, float rotY, float scaleMul,
-        bool pilotable)
+        bool pilotable, string surfaceMaterial = "")
     {
         Scene scene = SceneFunctions.GetScene();
 
@@ -389,8 +390,9 @@ public class PlanetNavigation : MonoBehaviour
         // Y-rotation keeps Y extents, so one lift is exact. Pilotable vehicles
         // get their hover clearance added here so they never spawn on the sand.
         bool makePilotable = pilotable == true || (propDef != null && propDef.pilotable == true);
+        bool isWalker = IsWalkerVehicle(vehicleDef);
         float hover = 0f;
-        if (makePilotable == true)
+        if (makePilotable == true && isWalker == false)
         {
             hover = vehicleDef != null && vehicleDef.hoverHeight > 0f ? vehicleDef.hoverHeight : 1f;
 
@@ -403,11 +405,27 @@ public class PlanetNavigation : MonoBehaviour
         go.transform.position += Vector3.up * lift;
         go.transform.localRotation = Quaternion.Euler(0f, rotY, 0f) * baseRotation;
 
+        // Explicit impact surface for weapon FX: per-placement JSON wins,
+        // otherwise the PropsTypes catalog default. Empty = texture fallback.
+        string material = string.IsNullOrEmpty(surfaceMaterial) == false
+            ? surfaceMaterial
+            : (propDef != null ? propDef.surfaceMaterial : "");
+        if (string.IsNullOrEmpty(material) == false && PropSurface.IsAuto(material) == false)
+        {
+            PropSurface ps = go.AddComponent<PropSurface>();
+            ps.surfaceType = PropSurface.Parse(material);
+        }
+
         // JSON opt-in (on this prop or on its catalog type): the spawned
         // instance becomes a boardable speeder with a blue boarding ring.
         if (makePilotable == true)
         {
-            PilotableVehicle vehicle = go.AddComponent<PilotableVehicle>();
+            PilotableVehicle vehicle;
+
+            if (isWalker == true)
+                vehicle = go.AddComponent<PilotableWalkerVehicle>();
+            else
+                vehicle = go.AddComponent<PilotableVehicle>();
 
             if (vehicleDef != null)
                 vehicle.ApplyDefinition(vehicleDef);
@@ -914,5 +932,15 @@ public class PlanetNavigation : MonoBehaviour
         }
 
         return null;
+    }
+
+    private static bool IsWalkerVehicle(VehicleType def)
+    {
+        if (def == null || string.IsNullOrEmpty(def.movementType))
+            return false;
+
+        return string.Equals(def.movementType, "walker", System.StringComparison.OrdinalIgnoreCase)
+            || string.Equals(def.movementType, "ground", System.StringComparison.OrdinalIgnoreCase)
+            || string.Equals(def.movementType, "walk", System.StringComparison.OrdinalIgnoreCase);
     }
 }

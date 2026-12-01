@@ -40,6 +40,9 @@ public class PlanetPOIProp
     // Opt-in: the spawned instance receives a blue boarding ring and can be
     // driven by the player (see PilotableVehicle).
     public bool pilotable;
+    // Impact surface override for weapon FX (laser splash dust vs sparks).
+    // Empty = catalog PropsTypes surfaceMaterial (or texture auto-detect).
+    public string surfaceMaterial;
 }
 
 // One type within a settlement. Count is the exact number of instances;
@@ -58,6 +61,8 @@ public class PlanetPOISiteRule
     public string mode;
     // Same opt-in as PlanetPOIProp, for vehicles placed by a settlement.
     public bool pilotable;
+    // Impact surface override, same meaning as PlanetPOIProp.surfaceMaterial.
+    public string surfaceMaterial;
 }
 
 // A town/outpost: a group of rules laid out together (grid, radial,

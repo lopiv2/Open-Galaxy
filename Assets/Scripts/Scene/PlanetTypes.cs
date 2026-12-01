@@ -51,6 +51,12 @@ public class PlanetType
     public int cloudPuffs;        // billboard puff count inside the band
     public float cloudWhiteout;   // 0-1 fullscreen haze while inside
 
+    // Optional weather/time defaults per planet type.
+    public string defaultWeather; // clear,sunny,cloudy,rain,snow,sandstorm
+    public float defaultWeatherIntensity;
+    public string defaultTimeOfDayMode; // fixed|cycle
+    public float defaultTimeOfDay; // 0..1
+    public float defaultDayLengthSeconds;
 }
 
 [System.Serializable]

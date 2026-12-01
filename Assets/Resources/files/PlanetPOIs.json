@@ -45,6 +45,14 @@
           "rotY": 120.0,
           "scale": 1.0,
           "pilotable": true
+        },
+        {
+          "type": "ATST",
+          "x": 2140.0,
+          "z": 1540.0,
+          "rotY": 200.0,
+          "scale": 1.0,
+          "pilotable": true
         }
       ],
       "sites": [

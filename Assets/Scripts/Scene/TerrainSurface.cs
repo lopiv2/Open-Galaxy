@@ -146,6 +146,14 @@ public class TerrainSurface : MonoBehaviour
     // imported meshes): guess from the renderer's main texture.
     public static TerrainSurfaceType Resolve(Collider collider)
     {
+        if (collider == null)
+            return TerrainSurfaceType.Default;
+
+        // Explicit prop material wins (placement JSON > PropsTypes catalog).
+        PropSurface prop = collider.GetComponentInParent<PropSurface>();
+        if (prop != null && prop.surfaceType != TerrainSurfaceType.Default)
+            return prop.surfaceType;
+
         TerrainSurface surface = FromCollider(collider);
         if (surface != null)
         {

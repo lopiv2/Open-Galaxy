@@ -193,7 +193,21 @@ public class GroundCharacterController : MonoBehaviour
                 return;
             }
 
+            // Ship weapon input is locked in foot mode. Forward the same keys
+            // to a walker so its cannons follow the selected weapon and the
+            // ship HUD stays in sync with the ground vehicle.
+            if (keyboard.tabKey.wasPressedThisFrame == true || keyboard.capsLockKey.wasPressedThisFrame == true)
+            {
+                PilotableWalkerVehicle walker = currentVehicle as PilotableWalkerVehicle;
+                if (walker != null)
+                    walker.CycleSelectedWeapon();
+            }
+
             currentVehicle.Drive(keyboard, Gamepad.current, Time.deltaTime);
+
+            // Same free orbit as on foot (right-drag / right stick). The
+            // chase cam re-aligns behind the hull when released (see below).
+            UpdateCameraInput();
             return;
         }
 
@@ -616,7 +630,13 @@ public class GroundCharacterController : MonoBehaviour
             ? character.transform.position + Vector3.up * 1.15f
             : vehicle.transform.position + Vector3.up * 1.4f;
 
-        Quaternion orbit = Quaternion.Euler(cameraPitch, vehicle.transform.eulerAngles.y, 0f);
+        // Free orbit like on foot while right-dragging; otherwise ease back
+        // behind the hull so turning the vehicle never loses it from view.
+        float vehicleYaw = vehicle.transform.eulerAngles.y;
+        if (IsOrbitHeld() == false)
+            cameraYaw = Mathf.LerpAngle(cameraYaw, vehicleYaw, Mathf.Min(1f, 3.5f * Time.deltaTime));
+
+        Quaternion orbit = Quaternion.Euler(cameraPitch, cameraYaw, 0f);
         Vector3 desired = focus + orbit * new Vector3(0f, vehicleCameraHeight, -vehicleCameraDistance);
 
         float ground = SampleGroundHeight(desired);
@@ -744,11 +764,24 @@ public class GroundCharacterController : MonoBehaviour
         mutedEngine = null;
     }
 
+    // True while the player holds the orbit input (right-drag / right stick).
+    private bool IsOrbitHeld()
+    {
+        Mouse mouse = Mouse.current;
+        if (mouse != null && mouse.rightButton.isPressed == true)
+            return true;
+
+        Gamepad gamepad = Gamepad.current;
+        if (gamepad != null && gamepad.rightStick.ReadValue().sqrMagnitude > 0.04f)
+            return true;
+
+        return false;
+    }
+
     private void UpdateCameraInput()
     {
         // Right mouse drag orbits the camera; the right stick does the same on a pad.
         Mouse mouse = Mouse.current;
-
         if (mouse != null && mouse.rightButton.isPressed == true)
         {
             Vector2 delta = mouse.delta.ReadValue();

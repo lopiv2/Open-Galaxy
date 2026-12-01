@@ -42,6 +42,19 @@ public class PropCreatorWindow : EditorWindow
         "None",
     };
 
+    // Impact surface for weapon FX. Auto = guessed from the model texture.
+    private static readonly string[] SurfaceMaterialOptions =
+    {
+        "Auto",
+        "sand",
+        "dirt",
+        "rock",
+        "metal",
+        "grass",
+        "snow",
+        "water",
+    };
+
     [SerializeField] private UnityEngine.Object sourceObject;
     [SerializeField] private string propType = "";
     [SerializeField] private string displayName = "";
@@ -53,6 +66,9 @@ public class PropCreatorWindow : EditorWindow
     [SerializeField] private string tagsText = "";
     [SerializeField] private int colliderIndex;
     [SerializeField] private bool overwritePrefab = true;
+    [SerializeField] private int surfaceMaterialIndex;
+    [SerializeField] private bool pilotable;
+    private string lastLoadedType = "";
 
     private Vector3 measuredSize = Vector3.zero;
     private Vector3 measuredCenter = Vector3.zero;
@@ -96,6 +112,14 @@ public class PropCreatorWindow : EditorWindow
         propType = EditorGUILayout.TextField("Type (id)", propType ?? "");
         displayName = EditorGUILayout.TextField("Display name", displayName ?? "");
 
+        // Al editar un type existente, carga sus datos para no pisarlos
+        // (antes el pilotable se perdía al reescribir el JSON).
+        if (string.IsNullOrEmpty(propType) == false && propType != lastLoadedType)
+        {
+            lastLoadedType = propType;
+            LoadExistingIntoForm(propType);
+        }
+
         useCustomFolder = EditorGUILayout.Toggle("Carpeta personalizada", useCustomFolder);
         if (useCustomFolder)
             customFolder = EditorGUILayout.TextField("Carpeta", customFolder ?? "");
@@ -113,6 +137,16 @@ public class PropCreatorWindow : EditorWindow
         EditorGUILayout.HelpBox(
             "Target length = mayor dimensión del modelo en metros (X/Y/Z), medida antes de aplicar el yaw de colocación. "
             + "-1 o 0 conserva el tamaño nativo del FBX.",
+            MessageType.None);
+        surfaceMaterialIndex = EditorGUILayout.Popup("Surface material", surfaceMaterialIndex, SurfaceMaterialOptions);
+        EditorGUILayout.HelpBox(
+            "Material para impactos de armas (polvo en arena/tierra, chispas en metal). "
+            + "Auto lo adivina por la textura del modelo.",
+            MessageType.None);
+        pilotable = EditorGUILayout.Toggle("Pilotable (anillo azul)", pilotable);
+        EditorGUILayout.HelpBox(
+            "Si está activo, cada instancia lleva anillo de abordaje y se puede pilotar "
+            + "(vehículos). Se guarda en PropsTypes.json.",
             MessageType.None);
 
         EditorGUILayout.Space(4f);
@@ -255,7 +289,10 @@ public class PropCreatorWindow : EditorWindow
                 finalTarget = Mathf.Max(bounds.size.x, bounds.size.y, bounds.size.z);
 
             string[] tags = ParseTags(tagsText);
-            UpsertPropsTypes(propType, displayName, folder, propType, finalTarget, category, tags);
+            string surfaceMaterial = surfaceMaterialIndex > 0
+                ? SurfaceMaterialOptions[surfaceMaterialIndex % SurfaceMaterialOptions.Length]
+                : "";
+            UpsertPropsTypes(propType, displayName, folder, propType, finalTarget, category, tags, surfaceMaterial, pilotable);
 
             AssetDatabase.ImportAsset(prefabPath, ImportAssetOptions.ForceUpdate);
             AssetDatabase.ImportAsset(PropsTypesPath, ImportAssetOptions.ForceUpdate);
@@ -470,8 +507,66 @@ public class PropCreatorWindow : EditorWindow
         return fixedFolder;
     }
 
+    private void LoadExistingIntoForm(string type)
+    {
+        PropTypes catalog = null;
+
+        if (File.Exists(PropsTypesPath))
+        {
+            try
+            {
+                catalog = JsonUtility.FromJson<PropTypes>(File.ReadAllText(PropsTypesPath));
+            }
+            catch (Exception)
+            {
+                return;
+            }
+        }
+
+        if (catalog == null || catalog.propTypesData == null)
+            return;
+
+        foreach (PropType entry in catalog.propTypesData)
+        {
+            if (entry == null || string.Equals(entry.type, type, StringComparison.OrdinalIgnoreCase) == false)
+                continue;
+
+            displayName = entry.displayName ?? "";
+            targetLength = entry.targetLength;
+            pilotable = entry.pilotable;
+            categoryIndex = Mathf.Max(0, Array.IndexOf(CategoryPresets, entry.category ?? ""));
+            tagsText = entry.tags != null ? string.Join(", ", entry.tags) : "";
+
+            int folderIdx = Array.IndexOf(FolderPresets, entry.folder ?? "");
+            if (folderIdx >= 0)
+            {
+                useCustomFolder = false;
+                folderIndex = folderIdx;
+            }
+            else
+            {
+                useCustomFolder = true;
+                customFolder = entry.folder ?? "";
+            }
+
+            surfaceMaterialIndex = 0;
+            if (string.IsNullOrEmpty(entry.surfaceMaterial) == false)
+            {
+                for (int i = 0; i < SurfaceMaterialOptions.Length; i++)
+                {
+                    if (string.Equals(SurfaceMaterialOptions[i], entry.surfaceMaterial, StringComparison.OrdinalIgnoreCase))
+                    {
+                        surfaceMaterialIndex = i;
+                        break;
+                    }
+                }
+            }
+            return;
+        }
+    }
+
     private void UpsertPropsTypes(string type, string prettyName, string folder,
-        string prefab, float finalTarget, string category, string[] tags)
+        string prefab, float finalTarget, string category, string[] tags, string surfaceMaterial, bool isPilotable)
     {
         PropTypes catalog = null;
         if (File.Exists(PropsTypesPath))
@@ -504,6 +599,8 @@ public class PropCreatorWindow : EditorWindow
         existing.targetLength = finalTarget;
         existing.category = category;
         existing.tags = tags ?? new string[0];
+        existing.surfaceMaterial = surfaceMaterial ?? "";
+        existing.pilotable = isPilotable;
 
         StringBuilder builder = new StringBuilder();
         builder.Append("{\n  \"propTypesData\": [\n");
@@ -528,7 +625,10 @@ public class PropCreatorWindow : EditorWindow
                         builder.Append(", ");
                 }
             }
-            builder.Append("]\n    }");
+            builder.Append("],\n");
+            builder.Append("      \"pilotable\": ").Append(entry.pilotable ? "true" : "false").Append(",\n");
+            AppendJsonField(builder, "surfaceMaterial", entry.surfaceMaterial ?? "", false);
+            builder.Append("\n    }");
             if (i < entries.Count - 1)
                 builder.Append(",");
             builder.Append("\n");

@@ -1,41 +1,74 @@
 {
-  "propTypesData": [
-    {
-      "type": "Sandcrawler",
-      "displayName": "Sandcrawler",
-      "folder": "objects/vehicles/",
-      "prefab": "Sandcrawler",
-      "targetLength": 40.0,
-      "category": "vehicle",
-      "tags": ["landmark", "vehicle"]
-    },
-    {
-      "type": "X34_Landspeeder",
-      "displayName": "Speeder X-34",
-      "folder": "objects/vehicles/",
-      "prefab": "X34_Landspeeder",
-      "targetLength": 3.4,
-      "category": "vehicle",
-      "tags": ["vehicle", "pilotable"],
-      "pilotable": true
-    },
-    {
-      "type": "TatooineHouse",
-      "displayName": "Tatooine House",
-      "folder": "objects/buildings/",
-      "prefab": "TatooineHouse",
-      "targetLength": 12.0,
-      "category": "building",
-      "tags": ["settlement", "building"]
-    },
-    {
-      "type": "Tatooine_Moisture_Vaporator",
-      "displayName": "Tatooine_Moisture_Vaporator",
-      "folder": "objects/props/",
-      "prefab": "Tatooine_Moisture_Vaporator",
-      "targetLength": 5.5,
-      "category": "prop",
-      "tags": ["settlement", "building"]
-    }
-  ]
+    "propTypesData": [
+        {
+            "type": "Sandcrawler",
+            "displayName": "Sandcrawler",
+            "folder": "objects/vehicles/",
+            "prefab": "Sandcrawler",
+            "targetLength": 40.0,
+            "category": "vehicle",
+            "tags": [
+                "landmark",
+                "vehicle"
+            ],
+            "pilotable": false,
+            "surfaceMaterial": "metal"
+        },
+        {
+            "type": "X34_Landspeeder",
+            "displayName": "Speeder X-34",
+            "folder": "objects/vehicles/",
+            "prefab": "X34_Landspeeder",
+            "targetLength": 3.4000000953674316,
+            "category": "vehicle",
+            "tags": [
+                "vehicle",
+                "pilotable"
+            ],
+            "pilotable": true,
+            "surfaceMaterial": "metal"
+        },
+        {
+            "type": "TatooineHouse",
+            "displayName": "Tatooine House",
+            "folder": "objects/buildings/",
+            "prefab": "TatooineHouse",
+            "targetLength": 12.0,
+            "category": "building",
+            "tags": [
+                "settlement",
+                "building"
+            ],
+            "pilotable": false,
+            "surfaceMaterial": "dirt"
+        },
+        {
+            "type": "Tatooine_Moisture_Vaporator",
+            "displayName": "Tatooine_Moisture_Vaporator",
+            "folder": "objects/props/",
+            "prefab": "Tatooine_Moisture_Vaporator",
+            "targetLength": 5.5,
+            "category": "prop",
+            "tags": [
+                "settlement",
+                "building"
+            ],
+            "pilotable": false,
+            "surfaceMaterial": "metal"
+        },
+        {
+            "type": "ATST",
+            "displayName": "AT-ST",
+            "folder": "objects/vehicles/",
+            "prefab": "ATST",
+            "targetLength": 8.108606338500977,
+            "category": "vehicle",
+            "tags": [
+                "vehicle",
+                "pilotable"
+            ],
+            "pilotable": true,
+            "surfaceMaterial": "metal"
+        }
+    ]
 }

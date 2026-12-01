@@ -16,6 +16,10 @@ public class PropType
     // True when every instance of this type can be boarded by the player.
     // A prop entry can also opt in with its own "pilotable" flag.
     public bool pilotable;
+    // Impact surface for weapon FX (laser splash dust vs sparks).
+    // Values: sand, rock, metal, dirt, grass, snow, water. Empty = auto
+    // (guessed from the model texture, like terrain tiles).
+    public string surfaceMaterial;
 }
 
 [System.Serializable]

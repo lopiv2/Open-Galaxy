@@ -50,6 +50,15 @@ public class PlanetTerrainPreviewWindow : EditorWindow
     [SerializeField] private int draftSeed = 1138;
     [SerializeField] private string draftTerrainTexture = "";
     [SerializeField] private string draftDetailTexture = "";
+    [SerializeField] private string draftWeatherType = "clear";
+    [SerializeField] private float draftWeatherIntensity = 0.5f;
+    [SerializeField] private int draftWeatherSeed = 0;
+    [SerializeField] private bool draftWeatherAuto = false;
+    [SerializeField] private WeatherOption[] draftWeatherOptions = new WeatherOption[0];
+    [SerializeField] private string draftTimeOfDayMode = "fixed";
+    [SerializeField] private float draftTimeOfDay = 0.5f;
+    [SerializeField] private float draftDayLengthSeconds = 600f;
+    [SerializeField] private int draftTimeSeed = 0;
     [SerializeField] private bool draftHasCliffs;
     [SerializeField] private bool draftCliffsFromJson;
     [SerializeField] private CliffSettings draftCliffs = new CliffSettings();
@@ -366,6 +375,7 @@ public class PlanetTerrainPreviewWindow : EditorWindow
         {
             EditorGUI.BeginDisabledGroup(!hasPlanet);
             DrawGeneralConfig();
+            DrawWeatherTimeConfig();
             DrawCliffConfig();
             DrawOverlayConfig();
             DrawVegetationConfig();
@@ -446,6 +456,55 @@ public class PlanetTerrainPreviewWindow : EditorWindow
         EditorGUILayout.HelpBox(
             "Texturas base admite palabras clave separadas por comas. Textura detalle usa <nombre>_d/_n/_h/_ao.",
             MessageType.None);
+    }
+
+    private void DrawWeatherTimeConfig()
+    {
+        EditorGUILayout.Space(4f);
+        EditorGUILayout.LabelField("Clima y día/noche (StarSystems.json)", EditorStyles.boldLabel);
+        string[] weatherOptionsList = new string[] { "clear", "sunny", "cloudy", "rain", "snow", "sandstorm" };
+        int wIdx = Mathf.Max(0, System.Array.IndexOf(weatherOptionsList, draftWeatherType ?? "clear"));
+        int wNew = EditorGUILayout.Popup("Weather Type (fallback)", wIdx, weatherOptionsList);
+        draftWeatherType = weatherOptionsList[Mathf.Clamp(wNew, 0, weatherOptionsList.Length - 1)];
+        draftWeatherIntensity = EditorGUILayout.Slider("Weather Intensity", draftWeatherIntensity, 0f, 1f);
+        draftWeatherSeed = EditorGUILayout.IntField("Weather Seed (0=usa seed)", draftWeatherSeed);
+        draftWeatherAuto = EditorGUILayout.Toggle("Weather Auto", draftWeatherAuto);
+
+        EditorGUILayout.Space(2f);
+        EditorGUILayout.LabelField("Weather Options (varios climas, peso + intensidad)", EditorStyles.boldLabel);
+        if (draftWeatherOptions == null) draftWeatherOptions = new WeatherOption[0];
+        for (int i = 0; i < draftWeatherOptions.Length; i++)
+        {
+            if (draftWeatherOptions[i] == null) draftWeatherOptions[i] = new WeatherOption();
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.LabelField("[" + i + "]", GUILayout.Width(28f));
+            draftWeatherOptions[i].type = EditorGUILayout.TextField(draftWeatherOptions[i].type ?? "clear", GUILayout.Width(120f));
+            draftWeatherOptions[i].weight = EditorGUILayout.FloatField(draftWeatherOptions[i].weight, GUILayout.Width(70f));
+            draftWeatherOptions[i].intensity = EditorGUILayout.Slider(draftWeatherOptions[i].intensity, 0f, 1f);
+            if (GUILayout.Button("X", GUILayout.Width(22f)))
+            {
+                var list = new System.Collections.Generic.List<WeatherOption>(draftWeatherOptions);
+                list.RemoveAt(i);
+                draftWeatherOptions = list.ToArray();
+                break;
+            }
+            EditorGUILayout.EndHorizontal();
+        }
+        if (GUILayout.Button("+ Añadir Weather Option"))
+        {
+            var list = new System.Collections.Generic.List<WeatherOption>(draftWeatherOptions);
+            list.Add(new WeatherOption { type = "clear", weight = 1f, intensity = 0.5f });
+            draftWeatherOptions = list.ToArray();
+        }
+
+        EditorGUILayout.Space(2f);
+        string[] timeModes = new string[] { "fixed", "cycle" };
+        int tIdx = Mathf.Max(0, System.Array.IndexOf(timeModes, draftTimeOfDayMode ?? "fixed"));
+        int tNew = EditorGUILayout.Popup("Time Of Day Mode", tIdx, timeModes);
+        draftTimeOfDayMode = timeModes[Mathf.Clamp(tNew, 0, timeModes.Length - 1)];
+        draftTimeOfDay = EditorGUILayout.Slider("Time Of Day (0..1)", draftTimeOfDay, 0f, 1f);
+        draftDayLengthSeconds = EditorGUILayout.FloatField("Day Length Seconds (cycle)", draftDayLengthSeconds);
+        draftTimeSeed = EditorGUILayout.IntField("Time Seed (0=usa seed)", draftTimeSeed);
     }
 
     private void DrawCliffConfig()
@@ -2924,6 +2983,15 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             draftSeed = 1138;
             draftTerrainTexture = "";
             draftDetailTexture = "";
+            draftWeatherType = "clear";
+            draftWeatherIntensity = 0.5f;
+            draftWeatherSeed = 0;
+            draftWeatherAuto = false;
+            draftWeatherOptions = new WeatherOption[0];
+            draftTimeOfDayMode = "fixed";
+            draftTimeOfDay = 0.5f;
+            draftDayLengthSeconds = 600f;
+            draftTimeSeed = 0;
             draftHasCliffs = false;
             draftCliffsFromJson = false;
             draftCliffs = new CliffSettings();
@@ -2936,6 +3004,15 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             draftSeed = system.seed;
             draftTerrainTexture = system.terrainTexture ?? "";
             draftDetailTexture = system.detailTexture ?? "";
+            draftWeatherType = string.IsNullOrEmpty(system.weatherType) ? "clear" : system.weatherType;
+            draftWeatherIntensity = system.weatherIntensity > 0f ? system.weatherIntensity : 0.5f;
+            draftWeatherSeed = system.weatherSeed;
+            draftWeatherAuto = system.weatherAuto;
+            draftWeatherOptions = system.weatherOptions != null ? CloneWeatherOptions(system.weatherOptions) : new WeatherOption[0];
+            draftTimeOfDayMode = string.IsNullOrEmpty(system.timeOfDayMode) ? "fixed" : system.timeOfDayMode;
+            draftTimeOfDay = system.timeOfDay > 0f ? system.timeOfDay : 0.5f;
+            draftDayLengthSeconds = system.dayLengthSeconds > 0f ? system.dayLengthSeconds : 600f;
+            draftTimeSeed = system.timeSeed;
             draftHasCliffs = system.cliffs != null;
             draftCliffsFromJson = draftHasCliffs;
             draftCliffs = draftHasCliffs ? CloneCliffs(system.cliffs) : new CliffSettings();
@@ -3004,6 +3081,15 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             seed = draftSeed,
             terrainTexture = draftTerrainTexture,
             detailTexture = draftDetailTexture,
+            weatherType = draftWeatherType,
+            weatherIntensity = draftWeatherIntensity,
+            weatherSeed = draftWeatherSeed,
+            weatherAuto = draftWeatherAuto,
+            weatherOptions = CloneWeatherOptions(draftWeatherOptions),
+            timeOfDayMode = draftTimeOfDayMode,
+            timeOfDay = draftTimeOfDay,
+            dayLengthSeconds = draftDayLengthSeconds,
+            timeSeed = draftTimeSeed,
             cliffs = draftHasCliffs ? CloneCliffs(draftCliffs) : null,
             overlays = CloneOverlays(draftOverlays),
             vegetation = CloneVegetation(draftVegetation)
@@ -3041,6 +3127,19 @@ public class PlanetTerrainPreviewWindow : EditorWindow
         return wrapper != null && wrapper.items != null
             ? wrapper.items
             : new VegetationSettings[0];
+    }
+
+    private static WeatherOption[] CloneWeatherOptions(WeatherOption[] source)
+    {
+        if (source == null)
+            return new WeatherOption[0];
+        WeatherOption[] copy = new WeatherOption[source.Length];
+        for (int i = 0; i < source.Length; i++)
+        {
+            if (source[i] == null) { copy[i] = null; continue; }
+            copy[i] = new WeatherOption { type = source[i].type, weight = source[i].weight, intensity = source[i].intensity };
+        }
+        return copy;
     }
 
     private void RemoveOverlayAt(int index)
@@ -3113,6 +3212,42 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             planetObject = ReplaceJsonField(planetObject, "detailTexture",
                 JsonString(draftDetailTexture),
                 GetFieldIndent(planetObject, "detailTexture", nl), nl);
+
+            planetObject = ReplaceJsonField(planetObject, "weatherType",
+                JsonString(draftWeatherType),
+                GetFieldIndent(planetObject, "weatherType", nl), nl);
+
+            planetObject = ReplaceJsonField(planetObject, "weatherIntensity",
+                draftWeatherIntensity.ToString(CultureInfo.InvariantCulture),
+                GetFieldIndent(planetObject, "weatherIntensity", nl), nl);
+
+            planetObject = ReplaceJsonField(planetObject, "weatherSeed",
+                draftWeatherSeed.ToString(CultureInfo.InvariantCulture),
+                GetFieldIndent(planetObject, "weatherSeed", nl), nl);
+
+            planetObject = ReplaceJsonField(planetObject, "weatherAuto",
+                draftWeatherAuto ? "true" : "false",
+                GetFieldIndent(planetObject, "weatherAuto", nl), nl);
+
+            planetObject = ReplaceJsonField(planetObject, "weatherOptions",
+                SerializeWeatherOptions(draftWeatherOptions, GetFieldIndent(planetObject, "weatherOptions", nl), nl),
+                GetFieldIndent(planetObject, "weatherOptions", nl), nl);
+
+            planetObject = ReplaceJsonField(planetObject, "timeOfDayMode",
+                JsonString(draftTimeOfDayMode),
+                GetFieldIndent(planetObject, "timeOfDayMode", nl), nl);
+
+            planetObject = ReplaceJsonField(planetObject, "timeOfDay",
+                draftTimeOfDay.ToString(CultureInfo.InvariantCulture),
+                GetFieldIndent(planetObject, "timeOfDay", nl), nl);
+
+            planetObject = ReplaceJsonField(planetObject, "dayLengthSeconds",
+                draftDayLengthSeconds.ToString(CultureInfo.InvariantCulture),
+                GetFieldIndent(planetObject, "dayLengthSeconds", nl), nl);
+
+            planetObject = ReplaceJsonField(planetObject, "timeSeed",
+                draftTimeSeed.ToString(CultureInfo.InvariantCulture),
+                GetFieldIndent(planetObject, "timeSeed", nl), nl);
 
             if ((draftHasCliffs || draftCliffsFromJson) && draftCliffs != null)
             {
@@ -4138,6 +4273,30 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             builder.Append(nl);
         }
 
+        builder.Append(indent).Append(']');
+        return builder.ToString();
+    }
+
+    private static string SerializeWeatherOptions(WeatherOption[] options, string indent, string nl)
+    {
+        if (options == null || options.Length == 0)
+            return "[]";
+        StringBuilder builder = new StringBuilder();
+        string itemIndent = indent + "  ";
+        string fieldIndent = itemIndent + "  ";
+        builder.Append('[').Append(nl);
+        for (int i = 0; i < options.Length; i++)
+        {
+            WeatherOption opt = options[i];
+            if (opt == null) continue;
+            builder.Append(itemIndent).Append('{').Append(nl);
+            AppendField(builder, fieldIndent, "type", JsonString(opt.type), true, nl);
+            AppendField(builder, fieldIndent, "weight", Num(opt.weight), true, nl);
+            AppendField(builder, fieldIndent, "intensity", Num(opt.intensity), false, nl);
+            builder.Append(itemIndent).Append('}');
+            if (i < options.Length - 1) builder.Append(',');
+            builder.Append(nl);
+        }
         builder.Append(indent).Append(']');
         return builder.ToString();
     }

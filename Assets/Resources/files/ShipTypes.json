@@ -4164,7 +4164,7 @@
       "type": "ewing",
       "displayName": "Ewing",
       "prefab": "reb_ewing",
-      "cockpitPrefab": "none",
+      "cockpitPrefab": "ewing_cockpit",
       "callsign": "ewi",
       "scriptType": "smallship",
       "accelerationRating": 62.0,

@@ -452,7 +452,19 @@ public class ShipCreatorWindow : EditorWindow
         GameObject root = new GameObject(current.prefab);
         try
         {
-            GameObject model = InstantiateSourceAsChild(root, exteriorSource, "Model");
+            GameObject model;
+            if (IsSameAssetPath(exteriorSource, prefabPath) && exteriorSource is GameObject selfSourceGo)
+            {
+                // Actualizacion de una nave existente: reutilizar sus mallas
+                // visuales en lugar de anidar el prefab dentro de si mismo
+                // (eso es lo que provocaba "cyclic nesting detected" y ademas
+                // duplicaba los anclajes en cada guardado).
+                model = BuildSelfUpdateModel(root, selfSourceGo);
+            }
+            else
+            {
+                model = InstantiateSourceAsChild(root, exteriorSource, "Model", prefabPath);
+            }
             if (model == null)
             {
                 SetStatus("No se pudo instanciar el modelo exterior.", MessageType.Error);
@@ -490,7 +502,7 @@ public class ShipCreatorWindow : EditorWindow
             CreateAnchor(root, "dockingPoint",
                 new Vector3(bounds.center.x, bounds.center.y - 0.5f * bounds.size.y, bounds.center.z));
 
-            CreateEngines(root, bounds);
+            CreateEngines(root, bounds, prefabPath);
 
             if (addGunBank)
                 CreateWeaponBank(root, bounds, "gunbank01", 0.40f, 0.05f);
@@ -499,7 +511,7 @@ public class ShipCreatorWindow : EditorWindow
 
             if (shieldSource != null)
             {
-                GameObject shield = InstantiateSourceAsChild(root, shieldSource, "shieldfield");
+                GameObject shield = InstantiateSourceAsChild(root, shieldSource, "shieldfield", prefabPath);
                 if (shield != null)
                     shield.transform.localPosition = bounds.center;
             }
@@ -543,9 +555,127 @@ public class ShipCreatorWindow : EditorWindow
         }
     }
 
+    // Reconstruye el contenido visual al actualizar una nave existente sin
+    // anidar el prefab dentro de si mismo. Clona el prefab actual, elimina los
+    // anclajes que CreateShip va a regenerar y mueve las mallas restantes bajo
+    // un nuevo hijo "Model". Asi no hay "cyclic nesting" ni duplicados que
+    // crezcan en cada guardado.
+    private GameObject BuildSelfUpdateModel(GameObject root, GameObject selfSourcePrefab)
+    {
+        GameObject temp = BuildTempInstance(selfSourcePrefab);
+        if (temp == null)
+            return null;
+        try
+        {
+            if (PrefabUtility.IsPartOfPrefabInstance(temp))
+                PrefabUtility.UnpackPrefabInstance(temp, PrefabUnpackMode.OutermostRoot, InteractionMode.AutomatedAction);
+
+            // Si no hay fuente de motores pero la nave ya tenia glows, reutilizarla.
+            if (engineSource == null)
+            {
+                foreach (Transform child in temp.transform)
+                {
+                    if (!child.name.StartsWith("engine", StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    Transform mesh = child.Find("EngineMesh");
+                    if (mesh == null && child.childCount > 0)
+                        mesh = child.GetChild(0);
+                    if (mesh == null)
+                        continue;
+                    Object src = PrefabUtility.GetCorrespondingObjectFromSource(mesh.gameObject);
+                    if (src != null)
+                    {
+                        engineSource = src;
+                        SyncEngineGlowIndex();
+                        break;
+                    }
+                }
+            }
+
+            GameObject oldShield = null;
+            List<Transform> toDelete = new List<Transform>();
+            foreach (Transform child in temp.transform)
+            {
+                if (string.Equals(child.name, "shieldfield", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Solo se reemplaza si hay una malla de escudo nueva; si no,
+                    // se conserva el nodo antiguo tal cual.
+                    if (shieldSource != null)
+                        toDelete.Add(child);
+                    else
+                        oldShield = child.gameObject;
+                    continue;
+                }
+                if (IsRegenerableAnchor(child.name))
+                    toDelete.Add(child);
+            }
+            foreach (Transform doomed in toDelete)
+                DestroyImmediate(doomed.gameObject);
+
+            GameObject modelHolder = new GameObject("Model");
+            modelHolder.transform.SetParent(root.transform, false);
+            modelHolder.transform.localPosition = Vector3.zero;
+            modelHolder.transform.localRotation = Quaternion.identity;
+
+            List<Transform> visuals = new List<Transform>();
+            foreach (Transform child in temp.transform)
+            {
+                if (oldShield != null && child.gameObject == oldShield)
+                    continue;
+                visuals.Add(child);
+            }
+            foreach (Transform visual in visuals)
+            {
+                // Aplana un nivel si la nave anterior ya tenia hijo "Model".
+                if (string.Equals(visual.name, "Model", StringComparison.OrdinalIgnoreCase))
+                {
+                    List<Transform> inner = new List<Transform>();
+                    foreach (Transform grand in visual)
+                        inner.Add(grand);
+                    foreach (Transform grand in inner)
+                        grand.SetParent(modelHolder.transform, false);
+                    DestroyImmediate(visual.gameObject);
+                }
+                else
+                {
+                    visual.SetParent(modelHolder.transform, false);
+                }
+            }
+
+            if (oldShield != null)
+                oldShield.transform.SetParent(root.transform, false);
+
+            if (modelHolder.transform.childCount == 0 && oldShield == null)
+            {
+                DestroyImmediate(modelHolder);
+                return null;
+            }
+            return modelHolder;
+        }
+        finally
+        {
+            DestroyImmediate(temp);
+        }
+    }
+
+    private static bool IsRegenerableAnchor(string name)
+    {
+        if (string.IsNullOrEmpty(name))
+            return false;
+        if (string.Equals(name, "camera", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(name, "followcamera", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(name, "focuscamera", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(name, "dockingPoint", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(name, "dockingpoint01", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(name, "gunbank01", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(name, "missilebank01", StringComparison.OrdinalIgnoreCase))
+            return true;
+        return name.StartsWith("engine", StringComparison.OrdinalIgnoreCase);
+    }
+
     private float Forward { get { return noseNegativeZ ? -1f : 1f; } }
 
-    private void CreateEngines(GameObject root, Bounds bounds)
+    private void CreateEngines(GameObject root, Bounds bounds, string targetPrefabPath = null)
     {
         if (engineCount <= 0)
             return;
@@ -566,7 +696,7 @@ public class ShipCreatorWindow : EditorWindow
             engine.transform.localRotation = rotation;
 
             if (engineSource != null)
-                InstantiateSourceAsChild(engine, engineSource, "EngineMesh");
+                InstantiateSourceAsChild(engine, engineSource, "EngineMesh", targetPrefabPath);
         }
     }
 
@@ -798,7 +928,27 @@ public class ShipCreatorWindow : EditorWindow
         return null;
     }
 
+    private static string NormalizeAssetPath(string path)
+    {
+        return (path ?? "").Replace('\\', '/');
+    }
+
+    private static bool IsSameAssetPath(Object source, string targetPath)
+    {
+        if (source == null || string.IsNullOrEmpty(targetPath))
+            return false;
+        string sourcePath = NormalizeAssetPath(AssetDatabase.GetAssetPath(source));
+        if (string.IsNullOrEmpty(sourcePath))
+            return false;
+        return string.Equals(sourcePath, NormalizeAssetPath(targetPath), StringComparison.OrdinalIgnoreCase);
+    }
+
     private static GameObject InstantiateSourceAsChild(GameObject root, Object source, string childName)
+    {
+        return InstantiateSourceAsChild(root, source, childName, null);
+    }
+
+    private static GameObject InstantiateSourceAsChild(GameObject root, Object source, string childName, string targetPrefabPath)
     {
         if (source is GameObject sourceGo)
         {
@@ -806,6 +956,14 @@ public class ShipCreatorWindow : EditorWindow
             if (child == null)
                 child = Instantiate(sourceGo);
             child.name = childName;
+            // Si la fuente es el mismo prefab que vamos a sobrescribir, romper el
+            // vinculo para no guardar un prefab anidado dentro de si mismo
+            // ("cyclic nesting detected").
+            if (!string.IsNullOrEmpty(targetPrefabPath) && IsSameAssetPath(sourceGo, targetPrefabPath)
+                && PrefabUtility.IsPartOfPrefabInstance(child))
+            {
+                PrefabUtility.UnpackPrefabInstance(child, PrefabUnpackMode.OutermostRoot, InteractionMode.AutomatedAction);
+            }
             Vector3 sourceScale = child.transform.localScale;
             Quaternion sourceRotation = child.transform.rotation;
             child.transform.SetParent(root.transform, false);
@@ -839,6 +997,22 @@ public class ShipCreatorWindow : EditorWindow
         foreach (Renderer renderer in renderers)
         {
             if (renderer == null)
+                continue;
+            // La burbuja de escudo conservada de una version anterior no debe
+            // definir el tamaño de la nave (en el flujo normal el escudo se añade
+            // despues de medir).
+            Transform cursor = renderer.transform;
+            bool isShield = false;
+            while (cursor != null)
+            {
+                if (string.Equals(cursor.name, "shieldfield", StringComparison.OrdinalIgnoreCase))
+                {
+                    isShield = true;
+                    break;
+                }
+                cursor = cursor.parent;
+            }
+            if (isShield)
                 continue;
             if (!init)
             {

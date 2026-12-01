@@ -4162,7 +4162,7 @@
     },
     {
       "type": "ewing",
-      "displayName": "Ewing",
+      "displayName": "E-Wing",
       "prefab": "reb_ewing",
       "cockpitPrefab": "ewing_cockpit",
       "callsign": "ewi",

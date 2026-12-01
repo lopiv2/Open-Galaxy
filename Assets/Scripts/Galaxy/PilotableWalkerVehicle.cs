@@ -864,10 +864,19 @@ public class PilotableWalkerVehicle : PilotableVehicle
 
         if (Occupied == false)
         {
-            // On foot without vehicle: keep the ship reticle hidden
-            // (GroundCompass hid it on dismount; Hud skips redraws on foot).
-            if (hud.crosshair != null && hud.crosshair.alpha != 0f)
-                hud.crosshair.alpha = 0f;
+            // Parked walkers must never touch the ship reticle: while the
+            // player flies the ship (on foot == false) Hud.DisplayCrosshair
+            // owns it. Only keep it hidden while actually on foot, where
+            // GroundCompass hid it and Hud skips redraws.
+            bool onFoot = GroundCharacterController.Instance != null
+                && GroundCharacterController.Instance.IsActive == true;
+
+            if (onFoot == true)
+            {
+                if (hud.crosshair != null && hud.crosshair.alpha != 0f)
+                    hud.crosshair.alpha = 0f;
+            }
+
             return;
         }
 

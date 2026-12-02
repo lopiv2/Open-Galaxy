@@ -50,6 +50,7 @@ public class PlanetTerrainPreviewWindow : EditorWindow
     [SerializeField] private int draftSeed = 1138;
     [SerializeField] private string draftTerrainTexture = "";
     [SerializeField] private string draftDetailTexture = "";
+    [SerializeField] private string draftSkybox = "";
     [SerializeField] private string draftWeatherType = "clear";
     [SerializeField] private float draftWeatherIntensity = 0.5f;
     [SerializeField] private int draftWeatherSeed = 0;
@@ -158,6 +159,8 @@ public class PlanetTerrainPreviewWindow : EditorWindow
     private string[] creatureSoundOptions = new string[0];
     private string[] vegetationPrefabOptions = new string[0];
     private string[] vegetationMaterialOptions = new string[0];
+    private Texture2D[] terrainTextureCache = new Texture2D[0];
+    private Material[] skyboxOptions = new Material[0];
     private bool liveRefreshCallbackRegistered;
     private bool sceneGuiCallbackRegistered;
     private string[] allPlanets = new string[0];
@@ -324,6 +327,12 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
             .ToArray();
+
+        terrainTextureCache = Resources.LoadAll<Texture2D>("objects/terrain/textures");
+
+        skyboxOptions = Resources.LoadAll<Material>("Skyboxes");
+        if (skyboxOptions == null || skyboxOptions.Length == 0)
+            skyboxOptions = Resources.LoadAll<Material>("skyboxes");
     }
 
     private PlanetPOILocation FindSelectedLocation()
@@ -513,12 +522,217 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             return;
 
         draftSeed = EditorGUILayout.IntField("Seed", draftSeed);
-        draftPlanetType = EditorGUILayout.TextField("Planet type", draftPlanetType ?? "");
-        draftTerrainTexture = EditorGUILayout.TextField("Texturas base", draftTerrainTexture ?? "");
-        draftDetailTexture = EditorGUILayout.TextField("Textura detalle", draftDetailTexture ?? "");
+        DrawPlanetTypeField();
+        DrawBaseTexturesField();
+        DrawDetailTextureField();
+        DrawSkyboxField();
         EditorGUILayout.HelpBox(
             "Texturas base admite palabras clave separadas por comas. Textura detalle usa <nombre>_d/_n/_h/_ao.",
             MessageType.None);
+    }
+
+    private void DrawPlanetTypeField()
+    {
+        string current = (draftPlanetType ?? "").Trim();
+        PlanetTypeId parsed;
+        bool isKnown = TryParsePlanetType(current, out parsed);
+
+        if (!isKnown && !string.IsNullOrEmpty(current))
+        {
+            EditorGUILayout.HelpBox(
+                "Planet type '" + current + "' no está en el enum. Elige uno para normalizarlo o edítalo como texto.",
+                MessageType.Warning);
+        }
+
+        PlanetTypeId shown = isKnown ? parsed : PlanetTypeId.desert;
+        EditorGUI.BeginChangeCheck();
+        PlanetTypeId picked = (PlanetTypeId)EditorGUILayout.EnumPopup("Planet type", shown);
+        if (EditorGUI.EndChangeCheck())
+            draftPlanetType = picked.ToString();
+
+        draftPlanetType = EditorGUILayout.TextField("Planet type (JSON)", draftPlanetType ?? "");
+    }
+
+    private static bool TryParsePlanetType(string value, out PlanetTypeId result)
+    {
+        result = PlanetTypeId.desert;
+        if (string.IsNullOrWhiteSpace(value))
+            return false;
+
+        try
+        {
+            result = (PlanetTypeId)Enum.Parse(typeof(PlanetTypeId), value.Trim(), true);
+            return Enum.IsDefined(typeof(PlanetTypeId), result);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private void DrawBaseTexturesField()
+    {
+        List<string> keywords = (draftTerrainTexture ?? "")
+            .Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(part => part.Trim())
+            .Where(part => part.Length > 0)
+            .ToList();
+
+        for (int i = 0; i < keywords.Count; i++)
+        {
+            EditorGUILayout.BeginHorizontal();
+            Texture2D current = ResolveBaseKeywordTexture(keywords[i]);
+            Texture2D picked = (Texture2D)EditorGUILayout.ObjectField(
+                "Base " + (i + 1), current, typeof(Texture2D), false);
+            if (picked != current)
+            {
+                if (picked == null)
+                {
+                    keywords.RemoveAt(i);
+                    i--;
+                    EditorGUILayout.EndHorizontal();
+                    continue;
+                }
+
+                keywords[i] = OverlayBaseNameFromTexture(picked);
+            }
+
+            string edited = EditorGUILayout.TextField(keywords[i] ?? "");
+            if (edited != keywords[i])
+                keywords[i] = edited.Trim();
+
+            if (GUILayout.Button("X", GUILayout.Width(28f)))
+            {
+                keywords.RemoveAt(i);
+                i--;
+            }
+            EditorGUILayout.EndHorizontal();
+        }
+
+        EditorGUILayout.BeginHorizontal();
+        Texture2D toAdd = (Texture2D)EditorGUILayout.ObjectField(
+            "Añadir base (círculo)", null, typeof(Texture2D), false);
+        if (toAdd != null)
+            keywords.Add(OverlayBaseNameFromTexture(toAdd));
+        if (GUILayout.Button("Añadir texto", GUILayout.Width(110f)))
+            keywords.Add("sandy");
+        EditorGUILayout.EndHorizontal();
+
+        draftTerrainTexture = EditorGUILayout.TextField("Texturas base (JSON)", string.Join(", ", keywords.ToArray()));
+    }
+
+    private void DrawDetailTextureField()
+    {
+        Texture2D current = ResolveOverlayTexture(draftDetailTexture);
+        Texture2D picked = (Texture2D)EditorGUILayout.ObjectField(
+            "Textura detalle", current, typeof(Texture2D), false);
+        if (picked != current)
+            draftDetailTexture = picked == null ? "" : OverlayBaseNameFromTexture(picked);
+
+        draftDetailTexture = EditorGUILayout.TextField("Textura detalle (JSON)", draftDetailTexture ?? "");
+    }
+
+    private void DrawSkyboxField()
+    {
+        Material current = ResolveSkyboxMaterial(draftSkybox);
+        Material picked = (Material)EditorGUILayout.ObjectField(
+            "Skybox material", current, typeof(Material), false);
+        if (picked != current)
+            draftSkybox = picked == null ? "" : picked.name;
+
+        if (skyboxOptions != null && skyboxOptions.Length > 0)
+        {
+            List<string> names = new List<string> { "(por planetType)" };
+            names.AddRange(skyboxOptions
+                .Where(m => m != null && !string.IsNullOrEmpty(m.name))
+                .Select(m => m.name)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(n => n, StringComparer.OrdinalIgnoreCase));
+
+            int index = string.IsNullOrEmpty(draftSkybox)
+                ? 0
+                : Mathf.Max(0, names.FindIndex(n => string.Equals(n, draftSkybox, StringComparison.OrdinalIgnoreCase)));
+            int newIndex = EditorGUILayout.Popup("Elegir skybox", index, names.ToArray());
+            if (newIndex != index)
+                draftSkybox = newIndex <= 0 ? "" : names[newIndex];
+        }
+
+        draftSkybox = EditorGUILayout.TextField("Skybox (JSON)", draftSkybox ?? "");
+
+        if (string.IsNullOrEmpty(draftSkybox))
+        {
+            EditorGUILayout.HelpBox(
+                "Vacío = cadena por planetType (Tatooine/desierto → loworbit_desert_png01...).",
+                MessageType.None);
+        }
+        else if (ResolveSkyboxMaterial(draftSkybox) == null)
+        {
+            EditorGUILayout.HelpBox(
+                "No se encontró '" + draftSkybox + "' en Resources/Skyboxes. Se guardará igual, pero en runtime caerá al siguiente de la cadena.",
+                MessageType.Warning);
+        }
+    }
+
+    private Material ResolveSkyboxMaterial(string skyboxName)
+    {
+        if (string.IsNullOrWhiteSpace(skyboxName))
+            return null;
+
+        string clean = skyboxName.Trim();
+
+        if (skyboxOptions != null)
+        {
+            foreach (Material candidate in skyboxOptions)
+            {
+                if (candidate != null && string.Equals(candidate.name, clean, StringComparison.OrdinalIgnoreCase))
+                    return candidate;
+            }
+        }
+
+        Material fromResources = Resources.Load<Material>("Skyboxes/" + clean);
+        if (fromResources != null)
+            return fromResources;
+
+        return Resources.Load<Material>("skyboxes/" + clean);
+    }
+
+    private Texture2D ResolveBaseKeywordTexture(string keyword)
+    {
+        if (string.IsNullOrWhiteSpace(keyword))
+            return null;
+
+        string needle = keyword.Trim().ToLowerInvariant();
+
+        Texture2D direct = ResolveOverlayTexture(keyword);
+        if (direct != null)
+            return direct;
+
+        if (terrainTextureCache == null || terrainTextureCache.Length == 0)
+            return null;
+
+        foreach (Texture2D candidate in terrainTextureCache)
+        {
+            if (candidate == null || string.IsNullOrEmpty(candidate.name))
+                continue;
+
+            if (candidate.name.ToLowerInvariant().Contains(needle))
+            {
+                string lower = candidate.name.ToLowerInvariant();
+                if (lower.EndsWith("_d") || lower.EndsWith("_n") || lower.EndsWith("_h") || lower.EndsWith("_ao"))
+                    return candidate;
+            }
+        }
+
+        foreach (Texture2D candidate in terrainTextureCache)
+        {
+            if (candidate == null || string.IsNullOrEmpty(candidate.name))
+                continue;
+
+            if (candidate.name.ToLowerInvariant().Contains(needle))
+                return candidate;
+        }
+
+        return null;
     }
 
     private void DrawIdentityConfig()
@@ -621,7 +835,7 @@ public class PlanetTerrainPreviewWindow : EditorWindow
         if (GUILayout.Button("Montañas")) ApplyBiomePreset(BiomePreset.Mountains);
         EditorGUILayout.EndHorizontal();
         EditorGUILayout.BeginHorizontal();
-        if (GUILayout.Button("Mesas")) ApplyBiomePreset(BiomePresetMesas());
+        if (GUILayout.Button("Mesas")) ApplyBiomePreset(BiomePreset.Mesas);
         if (GUILayout.Button("Archipiélago")) ApplyBiomePreset(BiomePreset.Islands);
         if (GUILayout.Button("Océano")) ApplyBiomePreset(BiomePreset.Ocean);
         EditorGUILayout.EndHorizontal();
@@ -964,7 +1178,17 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             EditorGUI.indentLevel++;
             overlay.enabled = EditorGUILayout.Toggle("Enabled", overlay.enabled);
             overlay.label = EditorGUILayout.TextField("Label", overlay.label ?? "");
-            overlay.texture = EditorGUILayout.TextField("Texture", overlay.texture ?? "");
+            Texture2D currentTexture = ResolveOverlayTexture(overlay.texture);
+            Texture2D pickedTexture = (Texture2D)EditorGUILayout.ObjectField(
+                "Textura", currentTexture, typeof(Texture2D), false);
+            if (pickedTexture != currentTexture)
+            {
+                if (pickedTexture == null)
+                    overlay.texture = "";
+                else
+                    overlay.texture = OverlayBaseNameFromTexture(pickedTexture);
+            }
+            overlay.texture = EditorGUILayout.TextField("Texture (base _d/_n/_ao)", overlay.texture ?? "");
 
             int modeIndex = ModeToIndex(overlay.mode);
             int newModeIndex = EditorGUILayout.Popup("Mode", modeIndex, OverlayModes);
@@ -3435,6 +3659,7 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             draftSeed = 1138;
             draftTerrainTexture = "";
             draftDetailTexture = "";
+            draftSkybox = "";
             draftWeatherType = "clear";
             draftWeatherIntensity = 0.5f;
             draftWeatherSeed = 0;
@@ -3496,6 +3721,7 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             draftSeed = system.seed;
             draftTerrainTexture = system.terrainTexture ?? "";
             draftDetailTexture = system.detailTexture ?? "";
+            draftSkybox = system.skybox ?? "";
             draftWeatherType = string.IsNullOrEmpty(system.weatherType) ? "clear" : system.weatherType;
             draftWeatherIntensity = system.weatherIntensity > 0f ? system.weatherIntensity : 0.5f;
             draftWeatherSeed = system.weatherSeed;
@@ -3626,6 +3852,7 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             planetDistance = draftPlanetDistance,
             terrainTexture = draftTerrainTexture,
             detailTexture = draftDetailTexture,
+            skybox = draftSkybox,
             weatherType = draftWeatherType,
             weatherIntensity = draftWeatherIntensity,
             weatherSeed = draftWeatherSeed,
@@ -3768,6 +3995,75 @@ public class PlanetTerrainPreviewWindow : EditorWindow
         return index < 0 ? 0 : index;
     }
 
+    private static readonly string[] OverlayTextureSuffixes =
+        { "_disp", "_height", "_normal", "_occlusion", "_ao", "_d", "_n", "_h", "_r" };
+
+    private static Texture2D ResolveOverlayTexture(string baseName)
+    {
+        if (string.IsNullOrWhiteSpace(baseName))
+            return null;
+
+        string clean = baseName.Trim();
+        string lower = clean.ToLowerInvariant();
+        foreach (string suffix in OverlayTextureSuffixes)
+        {
+            if (lower.EndsWith(suffix))
+            {
+                clean = clean.Substring(0, clean.Length - suffix.Length);
+                break;
+            }
+        }
+
+        if (string.IsNullOrEmpty(clean))
+            return null;
+
+        Texture2D fromResources = Resources.Load<Texture2D>("objects/terrain/textures/" + clean + "_d");
+        if (fromResources != null)
+            return fromResources;
+
+        Texture2D exact = Resources.Load<Texture2D>("objects/terrain/textures/" + clean);
+        if (exact != null)
+            return exact;
+
+#if UNITY_EDITOR
+        string[] guids = AssetDatabase.FindAssets(clean + "_d t:Texture2D",
+            new[] { "Assets/Resources/objects/terrain/textures" });
+        if (guids != null && guids.Length > 0)
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guids[0]);
+            Texture2D fromDb = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (fromDb != null)
+                return fromDb;
+        }
+#endif
+        return null;
+    }
+
+    private static string OverlayBaseNameFromTexture(Texture2D texture)
+    {
+        if (texture == null)
+            return "";
+
+        string assetName = texture.name ?? "";
+#if UNITY_EDITOR
+        string path = AssetDatabase.GetAssetPath(texture);
+        if (!string.IsNullOrEmpty(path))
+        {
+            string file = Path.GetFileNameWithoutExtension(path);
+            if (!string.IsNullOrEmpty(file))
+                assetName = file;
+        }
+#endif
+        string lower = assetName.ToLowerInvariant();
+        foreach (string suffix in OverlayTextureSuffixes)
+        {
+            if (lower.EndsWith(suffix))
+                return assetName.Substring(0, assetName.Length - suffix.Length);
+        }
+
+        return assetName;
+    }
+
     private void ApplyConfigToJson()
     {
         SyncDraftIfNeeded();
@@ -3814,6 +4110,10 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             planetObject = ReplaceJsonField(planetObject, "detailTexture",
                 JsonString(draftDetailTexture),
                 GetFieldIndent(planetObject, "detailTexture", nl), nl);
+
+            planetObject = ReplaceJsonField(planetObject, "skybox",
+                JsonString(draftSkybox),
+                GetFieldIndent(planetObject, "skybox", nl), nl);
 
             planetObject = ReplaceJsonField(planetObject, "X",
                 draftX.ToString(CultureInfo.InvariantCulture),

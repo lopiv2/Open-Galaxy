@@ -35,6 +35,9 @@ public class StarSystem
     // Optional base name of the close-up detail texture set. The four maps
     // are expected as <name>_d / _n / _h / _ao in the terrain textures folder.
     public string detailTexture;
+    // Optional per-planet skybox material name in Resources/Skyboxes.
+    // Empty = fallback chain by planetType in GalaxyPlanetEntry.
+    public string skybox;
     // Optional per-planet texture overlays (paths, cliff-foot sand, cities...).
     public TerrainOverlay[] overlays;
     // Optional per-planet vegetation (trees, bushes, dry shrubs...). Each entry

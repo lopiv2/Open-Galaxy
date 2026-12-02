@@ -1257,6 +1257,10 @@ public class GalaxyPlanetEntry : MonoBehaviour
     private static string[] GetSkyboxNamesForPlanet(string planetName)
     {
         StarSystem system = GetStarSystem(planetName);
+        string customSkybox = system != null ? (system.skybox ?? "").Trim() : "";
+        if (!string.IsNullOrEmpty(customSkybox))
+            return new string[] { customSkybox };
+
         string planetType = system != null ? system.planetType : string.Empty;
 
         switch ((planetType ?? string.Empty).ToLower())

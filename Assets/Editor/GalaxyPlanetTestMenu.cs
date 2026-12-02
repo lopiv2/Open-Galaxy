@@ -7,6 +7,7 @@ public static class GalaxyPlanetTestMenu
 {
     private const string StartTestOnPlayKey = "OpenGalaxy.StartPlanetTestOnPlay";
     private const string StartFootTestOnPlayKey = "OpenGalaxy.StartFootTestOnPlay";
+    private const string StartPlanetKey = "OpenGalaxy.StartPlanetTestPlanet";
     private static int readyTicks;
 
     static GalaxyPlanetTestMenu()
@@ -24,25 +25,33 @@ public static class GalaxyPlanetTestMenu
     [UnityEditor.MenuItem("Tools/Open Galaxy/Test X-Wing en Tatooine (planeta)")]
     private static void RunTest()
     {
-        if (EditorApplication.isPlaying)
-        {
-            GalaxyPlanetTestTool.TestAwingTatooine();
-            return;
-        }
-
-        ArmAndPlay(false);
+        TestPlanetInEditor(GalaxyPlanetTestTool.TestPlanet, false);
     }
 
     [UnityEditor.MenuItem("Tools/Open Galaxy/Test a pie en Tatooine (aterrizado)")]
     private static void RunFootTest()
     {
+        TestPlanetInEditor(GalaxyPlanetTestTool.TestPlanet, true);
+    }
+
+    // Entry point for other editor windows (e.g. terrain preview): tests the
+    // descent on any planet, entering Play mode first if needed.
+    public static void TestPlanetInEditor(string planet, bool footTest)
+    {
+        if (string.IsNullOrEmpty(planet))
+            planet = GalaxyPlanetTestTool.TestPlanet;
+
         if (EditorApplication.isPlaying)
         {
-            GalaxyPlanetTestTool.TestOnFootTatooine();
+            if (footTest)
+                GalaxyPlanetTestTool.TestOnFootPlanet(planet);
+            else
+                GalaxyPlanetTestTool.TestAwingPlanet(planet);
             return;
         }
 
-        ArmAndPlay(true);
+        SessionState.SetString(StartPlanetKey, planet);
+        ArmAndPlay(footTest);
     }
 
     private static void ArmAndPlay(bool footTest)
@@ -91,13 +100,17 @@ public static class GalaxyPlanetTestMenu
         SessionState.SetBool(StartFootTestOnPlayKey, false);
         EditorApplication.update -= RunWhenReady;
 
+        string planet = SessionState.GetString(StartPlanetKey, GalaxyPlanetTestTool.TestPlanet);
+        if (string.IsNullOrEmpty(planet))
+            planet = GalaxyPlanetTestTool.TestPlanet;
+
         if (startFootTest == true)
         {
-            GalaxyPlanetTestTool.TestOnFootTatooine();
+            GalaxyPlanetTestTool.TestOnFootPlanet(planet);
         }
         else
         {
-            GalaxyPlanetTestTool.TestAwingTatooine();
+            GalaxyPlanetTestTool.TestAwingPlanet(planet);
         }
     }
 
@@ -107,6 +120,7 @@ public static class GalaxyPlanetTestMenu
         {
             SessionState.SetBool(StartTestOnPlayKey, false);
             SessionState.SetBool(StartFootTestOnPlayKey, false);
+            SessionState.SetString(StartPlanetKey, GalaxyPlanetTestTool.TestPlanet);
             EditorApplication.update -= RunWhenReady;
         }
     }

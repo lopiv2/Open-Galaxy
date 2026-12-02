@@ -67,6 +67,53 @@ public class PlanetTerrainPreviewWindow : EditorWindow
     [SerializeField] private TerrainOverlay[] draftOverlays = new TerrainOverlay[0];
     [SerializeField] private VegetationSettings[] draftVegetation = new VegetationSettings[0];
 
+    // Identity block (StarSystems.json header fields). Planets already exist;
+    // this window edits them in place, it never creates new entries.
+    [SerializeField] private float draftX;
+    [SerializeField] private float draftY;
+    [SerializeField] private float draftZ;
+    [SerializeField] private float draftSectorRadius;
+    [SerializeField] private string draftRegion = "";
+    [SerializeField] private string draftSector = "";
+    [SerializeField] private string draftGrid = "";
+    [SerializeField] private string draftSystem = "";
+    [SerializeField] private int draftSystemNumber;
+    [SerializeField] private string draftSystemSunType = "";
+    [SerializeField] private string draftPlanetPrefab = "";
+    [SerializeField] private string draftFaction = "";
+    [SerializeField] private float draftPlanetDistance;
+    // Landing dust tuning (optional "landingDust" block).
+    [SerializeField] private bool draftHasLandingDust;
+    [SerializeField] private bool draftLandingDustFromJson;
+    [SerializeField] private LandingDustSettings draftLandingDust = new LandingDustSettings();
+    // Per-planet cloud roof override (optional; zero/empty = PlanetTypes default).
+    [SerializeField] private float draftCloudCoverage;
+    [SerializeField] private float draftCloudOpacity;
+    [SerializeField] private string draftCloudTint = "";
+    [SerializeField] private float draftCloudAltitude;
+    [SerializeField] private float draftCloudThickness;
+    [SerializeField] private int draftCloudPuffs;
+    [SerializeField] private float draftCloudWhiteout;
+    // Binary/multiple suns (optional "suns" array, Tatooine = 2).
+    [SerializeField] private List<StarSystemSun> draftSuns = new List<StarSystemSun>();
+    // Per-planet relief profile (optional "relief" block). Missing block =
+    // historical Tatooine constants (25/90/120/220, shares 0.25, base 0).
+    [SerializeField] private bool draftHasRelief;
+    [SerializeField] private bool draftReliefFromJson;
+    [SerializeField] private float draftReliefPlainsAmp = 25f;
+    [SerializeField] private float draftReliefDesertAmp = 90f;
+    [SerializeField] private float draftReliefHillsAmp = 120f;
+    [SerializeField] private float draftReliefMountAmp = 220f;
+    [SerializeField] private float draftReliefPlainsShare = 0.25f;
+    [SerializeField] private float draftReliefDesertShare = 0.25f;
+    [SerializeField] private float draftReliefHillsShare = 0.25f;
+    [SerializeField] private float draftReliefBaseHeight = 0f;
+    // Per-planet ocean (optional "water" block). Disabled = dry planet.
+    [SerializeField] private bool draftHasWater;
+    [SerializeField] private float draftWaterLevel = 0f;
+    [SerializeField] private string draftWaterColor = "#2E6F8E";
+    [SerializeField] private float draftWaterOpacity = 0.78f;
+
     // Editable copy of the planet's PlanetPOIs.json entry (POIs, isolated
     // props, settlements and creature herds). The preview instantiates the
     // real prefabs on the generated terrain; "Guardar en PlanetPOIs.json"
@@ -77,6 +124,13 @@ public class PlanetTerrainPreviewWindow : EditorWindow
 
     [SerializeField] private bool configFoldout = true;
     [SerializeField] private bool generalFoldout = true;
+    [SerializeField] private bool identityFoldout = true;
+    [SerializeField] private bool landingDustFoldout = true;
+    [SerializeField] private bool cloudFoldout = true;
+    [SerializeField] private bool sunsFoldout = true;
+    [SerializeField] private bool reliefFoldout = true;
+    [SerializeField] private bool waterFoldout = true;
+    [SerializeField] private bool mapFoldout = true;
     [SerializeField] private bool cliffsFoldout;
     [SerializeField] private bool overlaysFoldout = true;
     [SerializeField] private bool vegetationFoldout = true;
@@ -377,11 +431,18 @@ public class PlanetTerrainPreviewWindow : EditorWindow
         {
             EditorGUI.BeginDisabledGroup(!hasPlanet);
             DrawGeneralConfig();
+            DrawIdentityConfig();
             DrawWeatherTimeConfig();
+            DrawLandingDustConfig();
+            DrawCloudConfig();
+            DrawSunsConfig();
+            DrawReliefConfig();
+            DrawWaterConfig();
             DrawCliffConfig();
             DrawOverlayConfig();
             DrawVegetationConfig();
             DrawPoiConfig();
+            DrawMapLink();
             EditorGUI.EndDisabledGroup();
 
             EditorGUILayout.Space(4f);
@@ -458,6 +519,311 @@ public class PlanetTerrainPreviewWindow : EditorWindow
         EditorGUILayout.HelpBox(
             "Texturas base admite palabras clave separadas por comas. Textura detalle usa <nombre>_d/_n/_h/_ao.",
             MessageType.None);
+    }
+
+    private void DrawIdentityConfig()
+    {
+        identityFoldout = EditorGUILayout.Foldout(identityFoldout, "Identidad y sistema (StarSystems.json)", true);
+        if (!identityFoldout)
+            return;
+
+        EditorGUI.indentLevel++;
+        draftX = EditorGUILayout.FloatField("X", draftX);
+        draftY = EditorGUILayout.FloatField("Y", draftY);
+        draftZ = EditorGUILayout.FloatField("Z", draftZ);
+        draftSectorRadius = EditorGUILayout.FloatField("Sector Radius", draftSectorRadius);
+        draftRegion = EditorGUILayout.TextField("Region", draftRegion ?? "");
+        draftSector = EditorGUILayout.TextField("Sector", draftSector ?? "");
+        draftGrid = EditorGUILayout.TextField("Grid", draftGrid ?? "");
+        draftSystem = EditorGUILayout.TextField("System", draftSystem ?? "");
+        draftSystemNumber = EditorGUILayout.IntField("System Number", draftSystemNumber);
+        draftSystemSunType = EditorGUILayout.TextField("System Sun Type", draftSystemSunType ?? "");
+        draftPlanetPrefab = EditorGUILayout.TextField("Planet Prefab", draftPlanetPrefab ?? "");
+        draftFaction = EditorGUILayout.TextField("Faction", draftFaction ?? "");
+        draftPlanetDistance = EditorGUILayout.FloatField("Planet Distance", draftPlanetDistance);
+        EditorGUILayout.HelpBox(
+            "El nombre del planeta es la clave y no se renombra desde aquí.",
+            MessageType.None);
+        EditorGUI.indentLevel--;
+    }
+
+    private void DrawLandingDustConfig()
+    {
+        landingDustFoldout = EditorGUILayout.Foldout(landingDustFoldout, "Polvo de aterrizaje (landingDust)", true);
+        if (!landingDustFoldout)
+            return;
+
+        bool hasDust = EditorGUILayout.Toggle("Editar bloque de landingDust", draftHasLandingDust);
+        if (hasDust != draftHasLandingDust)
+        {
+            draftHasLandingDust = hasDust;
+            if (draftHasLandingDust && draftLandingDust == null)
+                draftLandingDust = new LandingDustSettings();
+            if (!draftHasLandingDust && draftLandingDustFromJson && draftLandingDust != null)
+                draftLandingDust.enabled = false;
+        }
+
+        if (!draftHasLandingDust || draftLandingDust == null)
+        {
+            EditorGUILayout.HelpBox(
+                draftLandingDustFromJson
+                    ? "El bloque existente se guardará con enabled = false."
+                    : "Este planeta no tiene bloque de landingDust.",
+                MessageType.None);
+            return;
+        }
+
+        EditorGUI.indentLevel++;
+        draftLandingDust.enabled = EditorGUILayout.Toggle("Enabled", draftLandingDust.enabled);
+        draftLandingDust.color = EditorGUILayout.TextField("Color (hex)", draftLandingDust.color ?? "");
+        draftLandingDust.amount = EditorGUILayout.FloatField("Amount", draftLandingDust.amount);
+        draftLandingDust.size = EditorGUILayout.FloatField("Size", draftLandingDust.size);
+        draftLandingDust.speed = EditorGUILayout.FloatField("Speed", draftLandingDust.speed);
+        draftLandingDust.lifetime = EditorGUILayout.FloatField("Lifetime", draftLandingDust.lifetime);
+        draftLandingDust.updraft = EditorGUILayout.FloatField("Updraft", draftLandingDust.updraft);
+        draftLandingDust.altitude = EditorGUILayout.FloatField("Altitude", draftLandingDust.altitude);
+        draftLandingDust.audioClip = EditorGUILayout.TextField("Audio Clip", draftLandingDust.audioClip ?? "");
+        draftLandingDust.audioVolume = EditorGUILayout.FloatField("Audio Volume", draftLandingDust.audioVolume);
+        EditorGUI.indentLevel--;
+    }
+
+    private void DrawCloudConfig()
+    {
+        cloudFoldout = EditorGUILayout.Foldout(cloudFoldout, "Techo de nubes (override por planeta)", true);
+        if (!cloudFoldout)
+            return;
+
+        EditorGUI.indentLevel++;
+        draftCloudCoverage = EditorGUILayout.FloatField("Coverage", draftCloudCoverage);
+        draftCloudOpacity = EditorGUILayout.FloatField("Opacity", draftCloudOpacity);
+        draftCloudTint = EditorGUILayout.TextField("Tint (hex)", draftCloudTint ?? "");
+        draftCloudAltitude = EditorGUILayout.FloatField("Altitude", draftCloudAltitude);
+        draftCloudThickness = EditorGUILayout.FloatField("Thickness", draftCloudThickness);
+        draftCloudPuffs = EditorGUILayout.IntField("Puffs", draftCloudPuffs);
+        draftCloudWhiteout = EditorGUILayout.FloatField("Whiteout", draftCloudWhiteout);
+        EditorGUILayout.HelpBox(
+            "Cero/vacío = hereda el clima de PlanetTypes.json para su planetType.",
+            MessageType.None);
+        EditorGUI.indentLevel--;
+    }
+
+    private void DrawReliefConfig()
+    {
+        reliefFoldout = EditorGUILayout.Foldout(reliefFoldout, "Relieve por planeta (relief)", true);
+        if (!reliefFoldout)
+            return;
+
+        EditorGUILayout.LabelField("Presets (solo parámetros: relieve + agua + nubes)", EditorStyles.miniBoldLabel);
+        EditorGUILayout.BeginHorizontal();
+        if (GUILayout.Button("Llanura")) ApplyBiomePreset(BiomePreset.Plains);
+        if (GUILayout.Button("Dunas")) ApplyBiomePreset(BiomePreset.Dunes);
+        if (GUILayout.Button("Colinas")) ApplyBiomePreset(BiomePreset.Hills);
+        if (GUILayout.Button("Montañas")) ApplyBiomePreset(BiomePreset.Mountains);
+        EditorGUILayout.EndHorizontal();
+        EditorGUILayout.BeginHorizontal();
+        if (GUILayout.Button("Mesas")) ApplyBiomePreset(BiomePresetMesas());
+        if (GUILayout.Button("Archipiélago")) ApplyBiomePreset(BiomePreset.Islands);
+        if (GUILayout.Button("Océano")) ApplyBiomePreset(BiomePreset.Ocean);
+        EditorGUILayout.EndHorizontal();
+        EditorGUILayout.HelpBox(
+            "Los presets rellenan relieve, agua y nubes. La vegetación, los POIs y la " +
+            "arena de tormenta se dejan como estén (las plantillas no copian contenido).",
+            MessageType.None);
+
+        bool hasRelief = EditorGUILayout.Toggle("Editar bloque de relief", draftHasRelief);
+        if (hasRelief != draftHasRelief)
+        {
+            draftHasRelief = hasRelief;
+            if (!draftHasRelief)
+            {
+                draftReliefPlainsAmp = 25f;
+                draftReliefDesertAmp = 90f;
+                draftReliefHillsAmp = 120f;
+                draftReliefMountAmp = 220f;
+                draftReliefPlainsShare = 0.25f;
+                draftReliefDesertShare = 0.25f;
+                draftReliefHillsShare = 0.25f;
+                draftReliefBaseHeight = 0f;
+            }
+        }
+
+        if (!draftHasRelief)
+        {
+            EditorGUILayout.HelpBox(
+                "Sin bloque: relieve histórico de Tatooine (25/90/120/220, reparto 0.25, base 0).",
+                MessageType.None);
+            return;
+        }
+
+        EditorGUI.indentLevel++;
+        draftReliefPlainsAmp = EditorGUILayout.FloatField("Plains Amp", draftReliefPlainsAmp);
+        draftReliefDesertAmp = EditorGUILayout.FloatField("Desert Amp", draftReliefDesertAmp);
+        draftReliefHillsAmp = EditorGUILayout.FloatField("Hills Amp", draftReliefHillsAmp);
+        draftReliefMountAmp = EditorGUILayout.FloatField("Mount Amp", draftReliefMountAmp);
+        draftReliefPlainsShare = EditorGUILayout.FloatField("Plains Share", draftReliefPlainsShare);
+        draftReliefDesertShare = EditorGUILayout.FloatField("Desert Share", draftReliefDesertShare);
+        draftReliefHillsShare = EditorGUILayout.FloatField("Hills Share", draftReliefHillsShare);
+        draftReliefBaseHeight = EditorGUILayout.FloatField("Base Height", draftReliefBaseHeight);
+        EditorGUILayout.HelpBox(
+            "Amplitudes en metros; shares suman ~1 (montañas = resto). Base negativa " +
+            "hunde el terreno: con agua activada crea mares e islas.",
+            MessageType.None);
+        EditorGUI.indentLevel--;
+    }
+
+    private enum BiomePreset { Plains, Dunes, Hills, Mountains, Mesas, Islands, Ocean }
+
+    private void ApplyBiomePreset(BiomePreset preset)
+    {
+        draftHasRelief = true;
+        draftReliefFromJson = true;
+        switch (preset)
+        {
+            case BiomePreset.Plains:
+                draftReliefPlainsAmp = 15f; draftReliefDesertAmp = 40f;
+                draftReliefHillsAmp = 80f; draftReliefMountAmp = 150f;
+                draftReliefPlainsShare = 0.4f; draftReliefDesertShare = 0.3f;
+                draftReliefHillsShare = 0.2f; draftReliefBaseHeight = 0f;
+                draftHasWater = false;
+                break;
+            case BiomePreset.Dunes:
+                draftReliefPlainsAmp = 25f; draftReliefDesertAmp = 90f;
+                draftReliefHillsAmp = 120f; draftReliefMountAmp = 220f;
+                draftReliefPlainsShare = 0.25f; draftReliefDesertShare = 0.25f;
+                draftReliefHillsShare = 0.25f; draftReliefBaseHeight = 0f;
+                draftHasWater = false;
+                break;
+            case BiomePreset.Hills:
+                draftReliefPlainsAmp = 20f; draftReliefDesertAmp = 60f;
+                draftReliefHillsAmp = 160f; draftReliefMountAmp = 260f;
+                draftReliefPlainsShare = 0.2f; draftReliefDesertShare = 0.25f;
+                draftReliefHillsShare = 0.35f; draftReliefBaseHeight = 0f;
+                draftHasWater = false;
+                break;
+            case BiomePreset.Mountains:
+                draftReliefPlainsAmp = 30f; draftReliefDesertAmp = 80f;
+                draftReliefHillsAmp = 200f; draftReliefMountAmp = 420f;
+                draftReliefPlainsShare = 0.15f; draftReliefDesertShare = 0.2f;
+                draftReliefHillsShare = 0.3f; draftReliefBaseHeight = 0f;
+                draftHasWater = false;
+                break;
+            case BiomePreset.Mesas:
+                draftReliefPlainsAmp = 20f; draftReliefDesertAmp = 70f;
+                draftReliefHillsAmp = 110f; draftReliefMountAmp = 180f;
+                draftReliefPlainsShare = 0.2f; draftReliefDesertShare = 0.4f;
+                draftReliefHillsShare = 0.2f; draftReliefBaseHeight = 0f;
+                draftHasWater = false;
+                break;
+            case BiomePreset.Islands:
+                draftReliefPlainsAmp = 20f; draftReliefDesertAmp = 60f;
+                draftReliefHillsAmp = 150f; draftReliefMountAmp = 250f;
+                draftReliefPlainsShare = 0.25f; draftReliefDesertShare = 0.25f;
+                draftReliefHillsShare = 0.25f; draftReliefBaseHeight = -40f;
+                draftHasWater = true;
+                draftWaterLevel = 0f;
+                draftWaterColor = "#2E6F8E";
+                draftWaterOpacity = 0.78f;
+                draftCloudCoverage = 0.45f;
+                draftCloudOpacity = 0.5f;
+                break;
+            case BiomePreset.Ocean:
+                draftReliefPlainsAmp = 10f; draftReliefDesertAmp = 30f;
+                draftReliefHillsAmp = 80f; draftReliefMountAmp = 150f;
+                draftReliefPlainsShare = 0.3f; draftReliefDesertShare = 0.3f;
+                draftReliefHillsShare = 0.25f; draftReliefBaseHeight = -120f;
+                draftHasWater = true;
+                draftWaterLevel = 0f;
+                draftWaterColor = "#1F5A7A";
+                draftWaterOpacity = 0.82f;
+                draftCloudCoverage = 0.6f;
+                draftCloudOpacity = 0.55f;
+                draftCloudTint = "#C9D4DC";
+                break;
+        }
+        SetStatus("Preset aplicado: revisa y pulsa Aplicar a JSON.", MessageType.Info);
+    }
+
+    private void DrawWaterConfig()
+    {
+        waterFoldout = EditorGUILayout.Foldout(waterFoldout, "Océano (water)", true);
+        if (!waterFoldout)
+            return;
+
+        draftHasWater = EditorGUILayout.Toggle("Planeta con agua", draftHasWater);
+        if (!draftHasWater)
+        {
+            EditorGUILayout.HelpBox("Planeta seco: sin lámina de agua.", MessageType.None);
+            return;
+        }
+
+        EditorGUI.indentLevel++;
+        draftWaterLevel = EditorGUILayout.FloatField("Sea Level", draftWaterLevel);
+        draftWaterColor = EditorGUILayout.TextField("Color (hex)", draftWaterColor ?? "");
+        draftWaterOpacity = EditorGUILayout.Slider("Opacity", draftWaterOpacity, 0f, 1f);
+        EditorGUILayout.HelpBox(
+            "Nivel del mar en metros de terreno. Todo lo que quede por debajo " +
+            "no tendrá vegetación, props ni POIs, y no se podrá aterrizar en ello.",
+            MessageType.None);
+        EditorGUI.indentLevel--;
+    }
+
+    private void DrawSunsConfig()
+    {
+        sunsFoldout = EditorGUILayout.Foldout(sunsFoldout, "Soles (suns, Tatooine = 2)", true);
+        if (!sunsFoldout)
+            return;
+
+        if (draftSuns == null)
+            draftSuns = new List<StarSystemSun>();
+
+        for (int i = 0; i < draftSuns.Count; i++)
+        {
+            if (draftSuns[i] == null)
+                draftSuns[i] = new StarSystemSun();
+
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.LabelField("Sol " + (i + 1), GUILayout.Width(50f));
+            draftSuns[i].sunType = EditorGUILayout.TextField(draftSuns[i].sunType ?? "normal", GUILayout.Width(90f));
+            draftSuns[i].angle = EditorGUILayout.FloatField("Ángulo", draftSuns[i].angle, GUILayout.Width(130f));
+            if (GUILayout.Button("X", GUILayout.Width(22f)))
+            {
+                draftSuns.RemoveAt(i);
+                break;
+            }
+            EditorGUILayout.EndHorizontal();
+            EditorGUILayout.BeginHorizontal();
+            GUILayout.Space(54f);
+            draftSuns[i].distance = EditorGUILayout.FloatField("Distancia", draftSuns[i].distance, GUILayout.Width(150f));
+            draftSuns[i].scale = EditorGUILayout.FloatField("Escala", draftSuns[i].scale, GUILayout.Width(150f));
+            EditorGUILayout.EndHorizontal();
+        }
+
+        if (GUILayout.Button("+ Añadir sol"))
+            draftSuns.Add(new StarSystemSun { sunType = "normal", angle = 0f, distance = 22000f, scale = 800f });
+    }
+
+    private void DrawMapLink()
+    {
+        EditorGUILayout.Space(4f);
+        mapFoldout = EditorGUILayout.Foldout(mapFoldout, "Mapa de la galaxia", true);
+        if (!mapFoldout)
+            return;
+
+        bool inMap = IsPlanetOnMap(selectedPlanet);
+        EditorGUILayout.LabelField("Estado en el mapa", inMap ? "Activado (se puede viajar)" : "No activado");
+        EditorGUILayout.BeginHorizontal();
+        if (GUILayout.Button("Abrir Galaxy Map Adder"))
+            GalaxyMapPlanetAdder.ShowWithPlanet(selectedPlanet);
+        if (GUILayout.Button("Probar descenso (play)"))
+            GalaxyPlanetTestMenu.TestPlanetInEditor(selectedPlanet, false);
+        EditorGUILayout.EndHorizontal();
+    }
+
+    private static bool IsPlanetOnMap(string planetName)
+    {
+        if (string.IsNullOrEmpty(planetName))
+            return false;
+        return Array.IndexOf(GalaxyModeFunctions.StartPlanets, planetName) >= 0;
     }
 
     private void DrawWeatherTimeConfig()
@@ -2019,6 +2385,9 @@ public class PlanetTerrainPreviewWindow : EditorWindow
         Physics.SyncTransforms();
         SpawnPoiContent(generator, startX, startZ);
 
+        if (draftHasWater)
+            SpawnPreviewOcean(startX, startZ);
+
         FramePreview();
         SetStatus(
             "Generadas " + generatedTiles + " tiles de " + system.Planet
@@ -2031,6 +2400,57 @@ public class PlanetTerrainPreviewWindow : EditorWindow
     // Instantiates the real PlanetPOIs.json prefabs (POIs are drawn by the
     // scene-view gizmos) on top of the preview terrain, using the same
     // swarm/herd layout, scale rules and ground clamping as the runtime.
+    private void SpawnPreviewOcean(int startTileX, int startTileZ)
+    {
+        float size = gridSize * PreviewTileSize;
+        float cx = (startTileX + gridSize / 2f) * PreviewTileSize;
+        float cz = (startTileZ + gridSize / 2f) * PreviewTileSize;
+
+        GameObject ocean = GameObject.CreatePrimitive(PrimitiveType.Plane);
+        ocean.name = "PreviewOcean";
+        ocean.transform.SetParent(previewRoot.transform, false);
+        ocean.transform.localPosition = new Vector3(cx, draftWaterLevel, cz);
+        ocean.transform.localScale = new Vector3(size / 10f, 1f, size / 10f);
+        SetPreviewHideFlags(ocean);
+        Collider collider = ocean.GetComponent<Collider>();
+        if (collider != null)
+            DestroyImmediate(collider);
+
+        Shader lit = Shader.Find("Universal Render Pipeline/Lit");
+        if (lit == null) lit = Shader.Find("Universal Render Pipeline/Unlit");
+        if (lit == null) lit = Shader.Find("Unlit/Color");
+        if (lit == null)
+            return;
+
+        Color tint = new Color(0.18f, 0.44f, 0.56f, 0.78f);
+        if (!string.IsNullOrEmpty(draftWaterColor))
+            ColorUtility.TryParseHtmlString(draftWaterColor, out tint);
+        float opacity = Mathf.Clamp01(draftWaterOpacity <= 0f ? 0.78f : draftWaterOpacity);
+
+        Material mat = new Material(lit);
+        mat.name = "PreviewOceanMaterial";
+        mat.hideFlags = HideFlags.DontSaveInEditor | HideFlags.DontUnloadUnusedAsset;
+        mat.color = new Color(tint.r, tint.g, tint.b, opacity);
+        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", new Color(tint.r, tint.g, tint.b, opacity));
+        if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+        if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 0f);
+        if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
+        if (mat.HasProperty("_Cull")) mat.SetFloat("_Cull", 0f);
+        try
+        {
+            mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            mat.DisableKeyword("_ALPHATEST_ON");
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        }
+        catch { }
+        mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+        generatedMaterials.Add(mat);
+
+        Renderer renderer = ocean.GetComponent<Renderer>();
+        renderer.sharedMaterial = mat;
+    }
+
     private void SpawnPoiContent(TerrainGenerator generator, int startTileX, int startTileZ)
     {
         previewHasPoiContent = false;
@@ -2128,6 +2548,14 @@ public class PlanetTerrainPreviewWindow : EditorWindow
         go.name = "PreviewProp_" + placement.type;
         go.transform.SetParent(parent, true);
         float groundY = SamplePreviewGround(generator, placement.x, placement.z);
+        // Ocean worlds: no props on the seabed (mirrors runtime).
+        if (draftHasWater && groundY < draftWaterLevel)
+        {
+            previewPropsInside--;
+            previewPropsOutside++;
+            DestroyImmediate(go);
+            return;
+        }
         go.transform.position = new Vector3(placement.x, groundY, placement.z);
         // Keep the prefab's own correction rotation (e.g. -90 on X). The
         // placement yaw is applied afterwards, on top of it.
@@ -2222,6 +2650,13 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             Quaternion baseRotation = prefab.transform.localRotation;
             previewCreaturesInside++;
             float ground = SamplePreviewGround(generator, px, pz);
+            // Ocean worlds: herds stay on dry land (mirrors runtime).
+            if (draftHasWater && ground < draftWaterLevel)
+            {
+                previewCreaturesInside--;
+                previewCreaturesOutside++;
+                continue;
+            }
             GameObject go = Instantiate(prefab);
             go.name = "PreviewCreature_" + prefabName + "_" + i;
             go.transform.SetParent(parent, true);
@@ -2465,10 +2900,18 @@ public class PlanetTerrainPreviewWindow : EditorWindow
         streamer.maxTerrainHeight = 250f;
         streamer.tileRadiusInKilometres = 3f;
         streamer.outerTileRadiusInKilometres = 8f;
-        streamer.plainsAmp = 25f;
-        streamer.desertAmp = 90f;
-        streamer.hillsAmp = 120f;
-        streamer.mountAmp = 220f;
+        streamer.plainsAmp = system.relief != null && system.relief.plainsAmp > 0f ? system.relief.plainsAmp : 25f;
+        streamer.desertAmp = system.relief != null && system.relief.desertAmp > 0f ? system.relief.desertAmp : 90f;
+        streamer.hillsAmp = system.relief != null && system.relief.hillsAmp > 0f ? system.relief.hillsAmp : 120f;
+        streamer.mountAmp = system.relief != null && system.relief.mountAmp > 0f ? system.relief.mountAmp : 220f;
+        streamer.plainsShare = system.relief != null && system.relief.plainsShare > 0f ? system.relief.plainsShare : 0.25f;
+        streamer.desertShare = system.relief != null && system.relief.desertShare > 0f ? system.relief.desertShare : 0.25f;
+        streamer.hillsShare = system.relief != null && system.relief.hillsShare > 0f ? system.relief.hillsShare : 0.25f;
+        streamer.baseHeight = system.relief != null ? system.relief.baseHeight : 0f;
+        streamer.waterEnabled = system.water != null && system.water.enabled;
+        streamer.waterLevel = streamer.waterEnabled ? system.water.level : float.NegativeInfinity;
+        streamer.waterColor = system.water != null && !string.IsNullOrEmpty(system.water.color) ? system.water.color : "#2E6F8E";
+        streamer.waterOpacity = system.water != null && system.water.opacity > 0f ? system.water.opacity : 0.78f;
 
         CliffSettings cliffs = system.cliffs;
         if (cliffs != null && cliffs.enabled)
@@ -2511,6 +2954,11 @@ public class PlanetTerrainPreviewWindow : EditorWindow
         generator.desertAmp = streamer.desertAmp;
         generator.hillsAmp = streamer.hillsAmp;
         generator.mountAmp = streamer.mountAmp;
+        generator.plainsShare = streamer.plainsShare;
+        generator.desertShare = streamer.desertShare;
+        generator.hillsShare = streamer.hillsShare;
+        generator.baseHeight = streamer.baseHeight;
+        generator.waterLevel = streamer.waterEnabled ? streamer.waterLevel : float.NegativeInfinity;
 
         generator.cliffsEnabled = streamer.cliffsEnabled;
         generator.cliffMesaHeight = streamer.cliffMesaHeight;
@@ -2998,6 +3446,44 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             draftTimeOfDay = 0.5f;
             draftDayLengthSeconds = 600f;
             draftTimeSeed = 0;
+            draftX = 0f;
+            draftY = 0f;
+            draftZ = 0f;
+            draftSectorRadius = 0f;
+            draftRegion = "";
+            draftSector = "";
+            draftGrid = "";
+            draftSystem = "";
+            draftSystemNumber = 0;
+            draftSystemSunType = "";
+            draftPlanetPrefab = "";
+            draftFaction = "";
+            draftPlanetDistance = 0f;
+            draftHasLandingDust = false;
+            draftLandingDustFromJson = false;
+            draftLandingDust = new LandingDustSettings();
+            draftCloudCoverage = 0f;
+            draftCloudOpacity = 0f;
+            draftCloudTint = "";
+            draftCloudAltitude = 0f;
+            draftCloudThickness = 0f;
+            draftCloudPuffs = 0;
+            draftCloudWhiteout = 0f;
+            draftSuns = new List<StarSystemSun>();
+            draftHasRelief = false;
+            draftReliefFromJson = false;
+            draftReliefPlainsAmp = 25f;
+            draftReliefDesertAmp = 90f;
+            draftReliefHillsAmp = 120f;
+            draftReliefMountAmp = 220f;
+            draftReliefPlainsShare = 0.25f;
+            draftReliefDesertShare = 0.25f;
+            draftReliefHillsShare = 0.25f;
+            draftReliefBaseHeight = 0f;
+            draftHasWater = false;
+            draftWaterLevel = 0f;
+            draftWaterColor = "#2E6F8E";
+            draftWaterOpacity = 0.78f;
             draftHasCliffs = false;
             draftCliffsFromJson = false;
             draftCliffs = new CliffSettings();
@@ -3021,6 +3507,44 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             draftTimeOfDay = system.timeOfDay > 0f ? system.timeOfDay : 0.5f;
             draftDayLengthSeconds = system.dayLengthSeconds > 0f ? system.dayLengthSeconds : 600f;
             draftTimeSeed = system.timeSeed;
+            draftX = system.X;
+            draftY = system.Y;
+            draftZ = system.Z;
+            draftSectorRadius = system.sectorRadius;
+            draftRegion = system.Region ?? "";
+            draftSector = system.Sector ?? "";
+            draftGrid = system.Grid ?? "";
+            draftSystem = system.System ?? "";
+            draftSystemNumber = system.SystemNumber;
+            draftSystemSunType = system.SystemSunType ?? "";
+            draftPlanetPrefab = system.planetPrefab ?? "";
+            draftFaction = system.faction ?? "";
+            draftPlanetDistance = system.planetDistance;
+            draftHasLandingDust = system.landingDust != null;
+            draftLandingDustFromJson = draftHasLandingDust;
+            draftLandingDust = draftHasLandingDust ? CloneLandingDust(system.landingDust) : new LandingDustSettings();
+            draftCloudCoverage = system.cloudCoverage;
+            draftCloudOpacity = system.cloudOpacity;
+            draftCloudTint = system.cloudTint ?? "";
+            draftCloudAltitude = system.cloudAltitude;
+            draftCloudThickness = system.cloudThickness;
+            draftCloudPuffs = system.cloudPuffs;
+            draftCloudWhiteout = system.cloudWhiteout;
+            draftSuns = CloneSuns(system.suns);
+            draftHasRelief = system.relief != null;
+            draftReliefFromJson = draftHasRelief;
+            draftReliefPlainsAmp = system.relief != null && system.relief.plainsAmp > 0f ? system.relief.plainsAmp : 25f;
+            draftReliefDesertAmp = system.relief != null && system.relief.desertAmp > 0f ? system.relief.desertAmp : 90f;
+            draftReliefHillsAmp = system.relief != null && system.relief.hillsAmp > 0f ? system.relief.hillsAmp : 120f;
+            draftReliefMountAmp = system.relief != null && system.relief.mountAmp > 0f ? system.relief.mountAmp : 220f;
+            draftReliefPlainsShare = system.relief != null && system.relief.plainsShare > 0f ? system.relief.plainsShare : 0.25f;
+            draftReliefDesertShare = system.relief != null && system.relief.desertShare > 0f ? system.relief.desertShare : 0.25f;
+            draftReliefHillsShare = system.relief != null && system.relief.hillsShare > 0f ? system.relief.hillsShare : 0.25f;
+            draftReliefBaseHeight = system.relief != null ? system.relief.baseHeight : 0f;
+            draftHasWater = system.water != null && system.water.enabled;
+            draftWaterLevel = system.water != null ? system.water.level : 0f;
+            draftWaterColor = system.water != null && !string.IsNullOrEmpty(system.water.color) ? system.water.color : "#2E6F8E";
+            draftWaterOpacity = system.water != null && system.water.opacity > 0f ? system.water.opacity : 0.78f;
             draftHasCliffs = system.cliffs != null;
             draftCliffsFromJson = draftHasCliffs;
             draftCliffs = draftHasCliffs ? CloneCliffs(system.cliffs) : new CliffSettings();
@@ -3087,6 +3611,19 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             Planet = selectedPlanet,
             planetType = draftPlanetType,
             seed = draftSeed,
+            X = draftX,
+            Y = draftY,
+            Z = draftZ,
+            sectorRadius = draftSectorRadius,
+            Region = draftRegion,
+            Sector = draftSector,
+            Grid = draftGrid,
+            System = draftSystem,
+            SystemNumber = draftSystemNumber,
+            SystemSunType = draftSystemSunType,
+            planetPrefab = draftPlanetPrefab,
+            faction = draftFaction,
+            planetDistance = draftPlanetDistance,
             terrainTexture = draftTerrainTexture,
             detailTexture = draftDetailTexture,
             weatherType = draftWeatherType,
@@ -3100,6 +3637,33 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             timeOfDay = draftTimeOfDay,
             dayLengthSeconds = draftDayLengthSeconds,
             timeSeed = draftTimeSeed,
+            cloudCoverage = draftCloudCoverage,
+            cloudOpacity = draftCloudOpacity,
+            cloudTint = draftCloudTint,
+            cloudAltitude = draftCloudAltitude,
+            cloudThickness = draftCloudThickness,
+            cloudPuffs = draftCloudPuffs,
+            cloudWhiteout = draftCloudWhiteout,
+            suns = CloneSuns(draftSuns),
+            relief = draftHasRelief ? new ReliefSettings
+            {
+                plainsAmp = draftReliefPlainsAmp,
+                desertAmp = draftReliefDesertAmp,
+                hillsAmp = draftReliefHillsAmp,
+                mountAmp = draftReliefMountAmp,
+                plainsShare = draftReliefPlainsShare,
+                desertShare = draftReliefDesertShare,
+                hillsShare = draftReliefHillsShare,
+                baseHeight = draftReliefBaseHeight
+            } : null,
+            water = new WaterSettings
+            {
+                enabled = draftHasWater,
+                level = draftWaterLevel,
+                color = draftWaterColor,
+                opacity = draftWaterOpacity
+            },
+            landingDust = draftHasLandingDust ? CloneLandingDust(draftLandingDust) : null,
             cliffs = draftHasCliffs ? CloneCliffs(draftCliffs) : null,
             overlays = CloneOverlays(draftOverlays),
             vegetation = CloneVegetation(draftVegetation)
@@ -3148,6 +3712,34 @@ public class PlanetTerrainPreviewWindow : EditorWindow
         {
             if (source[i] == null) { copy[i] = null; continue; }
             copy[i] = new WeatherOption { type = source[i].type, weight = source[i].weight, intensity = source[i].intensity };
+        }
+        return copy;
+    }
+
+    private static LandingDustSettings CloneLandingDust(LandingDustSettings source)
+    {
+        if (source == null)
+            return new LandingDustSettings();
+
+        LandingDustSettings copy = JsonUtility.FromJson<LandingDustSettings>(JsonUtility.ToJson(source));
+        return copy ?? new LandingDustSettings();
+    }
+
+    private static List<StarSystemSun> CloneSuns(List<StarSystemSun> source)
+    {
+        List<StarSystemSun> copy = new List<StarSystemSun>();
+        if (source == null)
+            return copy;
+        foreach (StarSystemSun sun in source)
+        {
+            if (sun == null) continue;
+            copy.Add(new StarSystemSun
+            {
+                sunType = sun.sunType,
+                angle = sun.angle,
+                distance = sun.distance,
+                scale = sun.scale
+            });
         }
         return copy;
     }
@@ -3222,6 +3814,134 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             planetObject = ReplaceJsonField(planetObject, "detailTexture",
                 JsonString(draftDetailTexture),
                 GetFieldIndent(planetObject, "detailTexture", nl), nl);
+
+            planetObject = ReplaceJsonField(planetObject, "X",
+                draftX.ToString(CultureInfo.InvariantCulture),
+                GetFieldIndent(planetObject, "X", nl), nl);
+
+            planetObject = ReplaceJsonField(planetObject, "Y",
+                draftY.ToString(CultureInfo.InvariantCulture),
+                GetFieldIndent(planetObject, "Y", nl), nl);
+
+            planetObject = ReplaceJsonField(planetObject, "Z",
+                draftZ.ToString(CultureInfo.InvariantCulture),
+                GetFieldIndent(planetObject, "Z", nl), nl);
+
+            planetObject = ReplaceJsonField(planetObject, "sectorRadius",
+                draftSectorRadius.ToString(CultureInfo.InvariantCulture),
+                GetFieldIndent(planetObject, "sectorRadius", nl), nl);
+
+            planetObject = ReplaceJsonField(planetObject, "Region",
+                JsonString(draftRegion),
+                GetFieldIndent(planetObject, "Region", nl), nl);
+
+            planetObject = ReplaceJsonField(planetObject, "Sector",
+                JsonString(draftSector),
+                GetFieldIndent(planetObject, "Sector", nl), nl);
+
+            planetObject = ReplaceJsonField(planetObject, "Grid",
+                JsonString(draftGrid),
+                GetFieldIndent(planetObject, "Grid", nl), nl);
+
+            planetObject = ReplaceJsonField(planetObject, "System",
+                JsonString(draftSystem),
+                GetFieldIndent(planetObject, "System", nl), nl);
+
+            planetObject = ReplaceJsonField(planetObject, "SystemNumber",
+                draftSystemNumber.ToString(CultureInfo.InvariantCulture),
+                GetFieldIndent(planetObject, "SystemNumber", nl), nl);
+
+            planetObject = ReplaceJsonField(planetObject, "SystemSunType",
+                JsonString(draftSystemSunType),
+                GetFieldIndent(planetObject, "SystemSunType", nl), nl);
+
+            planetObject = ReplaceJsonField(planetObject, "planetPrefab",
+                JsonString(draftPlanetPrefab),
+                GetFieldIndent(planetObject, "planetPrefab", nl), nl);
+
+            planetObject = ReplaceJsonField(planetObject, "faction",
+                JsonString(draftFaction),
+                GetFieldIndent(planetObject, "faction", nl), nl);
+
+            planetObject = ReplaceJsonField(planetObject, "planetDistance",
+                draftPlanetDistance.ToString(CultureInfo.InvariantCulture),
+                GetFieldIndent(planetObject, "planetDistance", nl), nl);
+
+            planetObject = ReplaceJsonField(planetObject, "cloudCoverage",
+                draftCloudCoverage.ToString(CultureInfo.InvariantCulture),
+                GetFieldIndent(planetObject, "cloudCoverage", nl), nl);
+
+            planetObject = ReplaceJsonField(planetObject, "cloudOpacity",
+                draftCloudOpacity.ToString(CultureInfo.InvariantCulture),
+                GetFieldIndent(planetObject, "cloudOpacity", nl), nl);
+
+            planetObject = ReplaceJsonField(planetObject, "cloudTint",
+                JsonString(draftCloudTint),
+                GetFieldIndent(planetObject, "cloudTint", nl), nl);
+
+            planetObject = ReplaceJsonField(planetObject, "cloudAltitude",
+                draftCloudAltitude.ToString(CultureInfo.InvariantCulture),
+                GetFieldIndent(planetObject, "cloudAltitude", nl), nl);
+
+            planetObject = ReplaceJsonField(planetObject, "cloudThickness",
+                draftCloudThickness.ToString(CultureInfo.InvariantCulture),
+                GetFieldIndent(planetObject, "cloudThickness", nl), nl);
+
+            planetObject = ReplaceJsonField(planetObject, "cloudPuffs",
+                draftCloudPuffs.ToString(CultureInfo.InvariantCulture),
+                GetFieldIndent(planetObject, "cloudPuffs", nl), nl);
+
+            planetObject = ReplaceJsonField(planetObject, "cloudWhiteout",
+                draftCloudWhiteout.ToString(CultureInfo.InvariantCulture),
+                GetFieldIndent(planetObject, "cloudWhiteout", nl), nl);
+
+            planetObject = ReplaceJsonField(planetObject, "suns",
+                SerializeSuns(draftSuns, GetFieldIndent(planetObject, "suns", nl), nl),
+                GetFieldIndent(planetObject, "suns", nl), nl);
+
+            if (draftHasRelief)
+            {
+                ReliefSettings reliefToSave = new ReliefSettings
+                {
+                    plainsAmp = draftReliefPlainsAmp,
+                    desertAmp = draftReliefDesertAmp,
+                    hillsAmp = draftReliefHillsAmp,
+                    mountAmp = draftReliefMountAmp,
+                    plainsShare = draftReliefPlainsShare,
+                    desertShare = draftReliefDesertShare,
+                    hillsShare = draftReliefHillsShare,
+                    baseHeight = draftReliefBaseHeight
+                };
+                planetObject = ReplaceJsonField(planetObject, "relief",
+                    SerializeRelief(reliefToSave, GetFieldIndent(planetObject, "relief", nl), nl),
+                    GetFieldIndent(planetObject, "relief", nl), nl);
+            }
+            else if (draftReliefFromJson)
+            {
+                planetObject = ReplaceJsonField(planetObject, "relief",
+                    "null",
+                    GetFieldIndent(planetObject, "relief", nl), nl);
+            }
+
+            {
+                WaterSettings waterToSave = new WaterSettings
+                {
+                    enabled = draftHasWater,
+                    level = draftWaterLevel,
+                    color = draftWaterColor,
+                    opacity = draftWaterOpacity
+                };
+                planetObject = ReplaceJsonField(planetObject, "water",
+                    SerializeWater(waterToSave, GetFieldIndent(planetObject, "water", nl), nl),
+                    GetFieldIndent(planetObject, "water", nl), nl);
+            }
+
+            if ((draftHasLandingDust || draftLandingDustFromJson) && draftLandingDust != null)
+            {
+                string dustIndent = GetFieldIndent(planetObject, "landingDust", nl);
+                planetObject = ReplaceJsonField(planetObject, "landingDust",
+                    SerializeLandingDust(draftLandingDust, dustIndent, nl), dustIndent, nl);
+            }
 
             planetObject = ReplaceJsonField(planetObject, "weatherType",
                 JsonString(draftWeatherType),
@@ -4315,6 +5035,90 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             if (i < options.Length - 1) builder.Append(',');
             builder.Append(nl);
         }
+        builder.Append(indent).Append(']');
+        return builder.ToString();
+    }
+
+    private static string SerializeWater(WaterSettings water, string indent, string nl)
+    {
+        if (water == null)
+            return "null";
+        StringBuilder builder = new StringBuilder();
+        string fieldIndent = indent + "  ";
+        builder.Append('{').Append(nl);
+        AppendField(builder, fieldIndent, "enabled", Bool(water.enabled), true, nl);
+        AppendField(builder, fieldIndent, "level", Num(water.level), true, nl);
+        AppendField(builder, fieldIndent, "color", JsonString(water.color), true, nl);
+        AppendField(builder, fieldIndent, "opacity", Num(water.opacity), false, nl);
+        builder.Append(indent).Append('}');
+        return builder.ToString();
+    }
+
+    private static string SerializeRelief(ReliefSettings relief, string indent, string nl)
+    {
+        if (relief == null)
+            return "null";
+        StringBuilder builder = new StringBuilder();
+        string fieldIndent = indent + "  ";
+        builder.Append('{').Append(nl);
+        AppendField(builder, fieldIndent, "plainsAmp", Num(relief.plainsAmp), true, nl);
+        AppendField(builder, fieldIndent, "desertAmp", Num(relief.desertAmp), true, nl);
+        AppendField(builder, fieldIndent, "hillsAmp", Num(relief.hillsAmp), true, nl);
+        AppendField(builder, fieldIndent, "mountAmp", Num(relief.mountAmp), true, nl);
+        AppendField(builder, fieldIndent, "plainsShare", Num(relief.plainsShare), true, nl);
+        AppendField(builder, fieldIndent, "desertShare", Num(relief.desertShare), true, nl);
+        AppendField(builder, fieldIndent, "hillsShare", Num(relief.hillsShare), true, nl);
+        AppendField(builder, fieldIndent, "baseHeight", Num(relief.baseHeight), false, nl);
+        builder.Append(indent).Append('}');
+        return builder.ToString();
+    }
+
+    private static string SerializeLandingDust(LandingDustSettings dust, string indent, string nl)
+    {
+        if (dust == null)
+            return "{}";
+        StringBuilder builder = new StringBuilder();
+        string fieldIndent = indent + "  ";
+        builder.Append('{').Append(nl);
+        AppendField(builder, fieldIndent, "enabled", Bool(dust.enabled), true, nl);
+        AppendField(builder, fieldIndent, "color", JsonString(dust.color), true, nl);
+        AppendField(builder, fieldIndent, "amount", Num(dust.amount), true, nl);
+        AppendField(builder, fieldIndent, "size", Num(dust.size), true, nl);
+        AppendField(builder, fieldIndent, "speed", Num(dust.speed), true, nl);
+        AppendField(builder, fieldIndent, "lifetime", Num(dust.lifetime), true, nl);
+        AppendField(builder, fieldIndent, "updraft", Num(dust.updraft), true, nl);
+        AppendField(builder, fieldIndent, "altitude", Num(dust.altitude), true, nl);
+        AppendField(builder, fieldIndent, "audioClip", JsonString(dust.audioClip), true, nl);
+        AppendField(builder, fieldIndent, "audioVolume", Num(dust.audioVolume), false, nl);
+        builder.Append(indent).Append('}');
+        return builder.ToString();
+    }
+
+    private static string SerializeSuns(List<StarSystemSun> suns, string indent, string nl)
+    {
+        if (suns == null || suns.Count == 0)
+            return "[]";
+        StringBuilder builder = new StringBuilder();
+        string itemIndent = indent + "  ";
+        string fieldIndent = itemIndent + "  ";
+        builder.Append('[').Append(nl);
+        int written = 0;
+        for (int i = 0; i < suns.Count; i++)
+        {
+            StarSystemSun sun = suns[i];
+            if (sun == null) continue;
+            builder.Append(itemIndent).Append('{').Append(nl);
+            AppendField(builder, fieldIndent, "sunType", JsonString(sun.sunType), true, nl);
+            AppendField(builder, fieldIndent, "angle", Num(sun.angle), true, nl);
+            AppendField(builder, fieldIndent, "distance", Num(sun.distance), true, nl);
+            AppendField(builder, fieldIndent, "scale", Num(sun.scale), false, nl);
+            builder.Append(itemIndent).Append('}');
+            if (i < suns.Count - 1) builder.Append(',');
+            builder.Append(nl);
+            written++;
+        }
+        if (written == 0)
+            return "[]";
         builder.Append(indent).Append(']');
         return builder.ToString();
     }

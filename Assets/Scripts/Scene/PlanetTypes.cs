@@ -1,4 +1,18 @@
 [System.Serializable]
+public enum PlanetTypeId
+{
+    city,
+    desert,
+    forest,
+    grasslands,
+    ice,
+    redplanet,
+    tropical,
+    volcanic,
+    barren
+}
+
+[System.Serializable]
 public class PlanetType
 {
 

@@ -68,6 +68,15 @@ public class GalaxyMapPlanetAdder : EditorWindow
         window.position = position;
     }
 
+    // Opens the window with a planet preselected (called from the terrain tool).
+    public static void ShowWithPlanet(string planetName)
+    {
+        GalaxyMapPlanetAdder window = GetWindow<GalaxyMapPlanetAdder>("Add Planet to Galaxy Map");
+        window.minSize = new Vector2(560f, 620f);
+        window.SelectPlanet(planetName ?? "");
+        window.Repaint();
+    }
+
     private void OnEnable()
     {
         // Recompiling after a write reloads the window; keep the last result visible.

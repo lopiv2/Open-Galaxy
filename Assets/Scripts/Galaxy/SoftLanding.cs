@@ -265,6 +265,13 @@ public class SoftLanding : MonoBehaviour
             return;
         }
 
+        // Ocean worlds: refuse splashdowns, landing needs dry land.
+        if (PlanetOceanController.HasWater && groundHeight < PlanetOceanController.CurrentLevel)
+        {
+            HudFunctions.AddToMissionLog("Cannot land on water - find dry land.");
+            return;
+        }
+
         float currentAltitude = currentPos.y - groundHeight;
 
         if (currentAltitude <= landingAltitude + 1f)
@@ -478,7 +485,10 @@ public class SoftLanding : MonoBehaviour
 
         if (float.IsNaN(groundHeight) == false)
         {
-            position.y = Mathf.Max(position.y, groundHeight + GalaxyPlanetEntry.MinClearance);
+            float floorHeight = groundHeight;
+            if (PlanetOceanController.HasWater && PlanetOceanController.CurrentLevel > floorHeight)
+                floorHeight = PlanetOceanController.CurrentLevel;
+            position.y = Mathf.Max(position.y, floorHeight + GalaxyPlanetEntry.MinClearance);
             transform.position = position;
         }
 

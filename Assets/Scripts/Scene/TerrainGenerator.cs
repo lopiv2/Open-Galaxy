@@ -51,9 +51,15 @@ public class TerrainGenerator
     private float appliedRegionFrequency = -1f;
 
     // Biome percentages
-    private float plainsPercentage = 0.25f;
-    private float desertPercentage = 0.25f;
-    private float hillsPercentage = 0.25f;
+    public float plainsShare = 0.25f;
+    public float desertShare = 0.25f;
+    public float hillsShare = 0.25f;
+    // Uniform vertical offset applied before cliffs (lets ocean worlds sit
+    // their terrain mostly below sea level). 0 = historical behaviour.
+    public float baseHeight;
+    // Anything below this height counts as submerged (vegetation/props/POIs
+    // skip it, landing is refused). NegativeInfinity = dry planet.
+    public float waterLevel = float.NegativeInfinity;
 
     public TerrainGenerator(
         int seed,
@@ -307,8 +313,8 @@ public class TerrainGenerator
         float hMount = (mountainNoise.GetNoise(worldX * tileNoiseScale, worldZ * tileNoiseScale) + 1f) * mountAmp;
 
         // Calculate biome boundaries
-        float valueA = plainsPercentage;
-        float valueB = plainsPercentage + desertPercentage + hillsPercentage;
+        float valueA = plainsShare;
+        float valueB = plainsShare + desertShare + hillsShare;
 
         if (valueA > 0.5f) valueA = 0.49f;
         if (valueB > 1f) valueB = 0.98f;
@@ -331,6 +337,8 @@ public class TerrainGenerator
             float blendFactor = Mathf.InverseLerp(valueB, 1.0f, biomeControl);
             height = Mathf.Lerp(hHills, hMount, blendFactor);
         }
+
+        height += baseHeight;
 
         return ApplyCliffs(height, worldX, worldZ);
     }

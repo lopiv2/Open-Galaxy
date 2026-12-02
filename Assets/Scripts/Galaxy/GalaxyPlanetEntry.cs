@@ -394,6 +394,7 @@ public class GalaxyPlanetEntry : MonoBehaviour
         SpawnTerrain(scene);
         SpawnCloudDeck(mainShip.transform.position, activeCloud);
         ApplyPlanetWeatherAndTime(scene);
+        ApplyPlanetOcean(scene);
         PlanetClockHud.Ensure();
 
         // Let TerrainStreamer build tiles and physics cook their colliders
@@ -405,6 +406,25 @@ public class GalaxyPlanetEntry : MonoBehaviour
         Vector2 gate = PlanetNavigation.GetEntryGate(cachedLocation);
         float entryAltitude = scene.transform.position.y + activeCloud.altitude + EntryAltitudeAboveClouds;
         float groundAtSpawn = SampleGroundHeight(new Vector3(gate.x, entryAltitude + 1000f, gate.y));
+
+        // Ocean worlds: look for dry land near the gate so entry, POIs and
+        // landing start on solid ground instead of open water.
+        if (PlanetOceanController.HasWater
+            && (float.IsNaN(groundAtSpawn) || groundAtSpawn < PlanetOceanController.CurrentLevel + 5f))
+        {
+            Vector2 dryGate;
+            float dryGround;
+            if (TryFindDryLand(scene, gate, entryAltitude, out dryGate, out dryGround))
+            {
+                gate = dryGate;
+                groundAtSpawn = dryGround;
+            }
+            else
+            {
+                HudFunctions.AddToMissionLog("Warning: no dry land near entry gate.");
+            }
+        }
+
         float safeAltitude = float.IsNaN(groundAtSpawn)
             ? entryAltitude
             : Mathf.Max(entryAltitude, groundAtSpawn + EntryAltitudeMargin);
@@ -454,10 +474,25 @@ public class GalaxyPlanetEntry : MonoBehaviour
         // Distant ring to the horizon: fogged out, hides the terrain edge.
         streamer.outerTileRadiusInKilometres = 8;
         streamer.maxTerrainHeight = MaxTerrainHeightTatooine;
-        streamer.plainsAmp = 25f;
-        streamer.desertAmp = 90f;
-        streamer.hillsAmp = 120f;
-        streamer.mountAmp = 220f;
+        // Per-planet relief profile ("relief" block). Missing block keeps the
+        // historical Tatooine constants, exactly like before.
+        StarSystem reliefSystem = GetStarSystem(scene.currentLocation);
+        ReliefSettings relief = reliefSystem != null ? reliefSystem.relief : null;
+        streamer.plainsAmp = relief != null && relief.plainsAmp > 0f ? relief.plainsAmp : 25f;
+        streamer.desertAmp = relief != null && relief.desertAmp > 0f ? relief.desertAmp : 90f;
+        streamer.hillsAmp = relief != null && relief.hillsAmp > 0f ? relief.hillsAmp : 120f;
+        streamer.mountAmp = relief != null && relief.mountAmp > 0f ? relief.mountAmp : 220f;
+        streamer.plainsShare = relief != null && relief.plainsShare > 0f ? relief.plainsShare : 0.25f;
+        streamer.desertShare = relief != null && relief.desertShare > 0f ? relief.desertShare : 0.25f;
+        streamer.hillsShare = relief != null && relief.hillsShare > 0f ? relief.hillsShare : 0.25f;
+        streamer.baseHeight = relief != null ? relief.baseHeight : 0f;
+        // Per-planet ocean ("water" block). Missing/disabled = dry planet.
+        WaterSettings water = reliefSystem != null ? reliefSystem.water : null;
+        bool hasWater = water != null && water.enabled;
+        streamer.waterEnabled = hasWater;
+        streamer.waterLevel = hasWater ? water.level : float.NegativeInfinity;
+        streamer.waterColor = hasWater && !string.IsNullOrEmpty(water.color) ? water.color : "#2E6F8E";
+        streamer.waterOpacity = hasWater && water.opacity > 0f ? water.opacity : 0.78f;
 
         // Cliffs / mesas / canyons are configured per planet in
         // StarSystems.json ("cliffs" block). Planets without that block keep
@@ -529,14 +564,22 @@ public class GalaxyPlanetEntry : MonoBehaviour
         UpdateCloudDeck(scene.mainShip.transform.position);
 
         float groundHeight = SampleGroundHeight(scene.mainShip.transform.position);
+        // Ocean worlds: the floor is the higher of seabed and sea level, so
+        // the ship never dips underwater following the seabed down.
+        float floorHeight = groundHeight;
+        if (PlanetOceanController.HasWater
+            && (float.IsNaN(floorHeight) == false && PlanetOceanController.CurrentLevel > floorHeight))
+        {
+            floorHeight = PlanetOceanController.CurrentLevel;
+        }
         // No tile below (flying high): treat as infinite clearance so the
         // MinClearance clamp below can't push the ship upward.
-        float agl = float.IsNaN(groundHeight) ? float.PositiveInfinity : scene.mainShip.transform.position.y - groundHeight;
+        float agl = float.IsNaN(floorHeight) ? float.PositiveInfinity : scene.mainShip.transform.position.y - floorHeight;
 
-        if (float.IsNaN(groundHeight) == false && agl < MinClearance && IsLanded == false)
+        if (float.IsNaN(floorHeight) == false && agl < MinClearance && IsLanded == false)
         {
             Vector3 shipPos = scene.mainShip.transform.position;
-            shipPos.y = groundHeight + MinClearance;
+            shipPos.y = floorHeight + MinClearance;
             scene.mainShip.transform.position = shipPos;
             agl = MinClearance;
         }
@@ -562,7 +605,13 @@ public class GalaxyPlanetEntry : MonoBehaviour
         }
 
         float groundHeight = SampleGroundHeight(scene.mainShip.transform.position);
-        float agl = float.IsNaN(groundHeight) ? float.PositiveInfinity : scene.mainShip.transform.position.y - groundHeight;
+        float floorHeight = groundHeight;
+        if (PlanetOceanController.HasWater
+            && (float.IsNaN(floorHeight) == false && PlanetOceanController.CurrentLevel > floorHeight))
+        {
+            floorHeight = PlanetOceanController.CurrentLevel;
+        }
+        float agl = float.IsNaN(floorHeight) ? float.PositiveInfinity : scene.mainShip.transform.position.y - floorHeight;
 
         if (agl < ExitCeilingAGL)
         {
@@ -720,6 +769,11 @@ public class GalaxyPlanetEntry : MonoBehaviour
         if (clock != null)
         {
             GameObject.Destroy(clock.gameObject);
+        }
+
+        if (PlanetOceanController.Instance != null)
+        {
+            GameObject.Destroy(PlanetOceanController.Instance.gameObject);
         }
 
         if (streamer != null)
@@ -1203,6 +1257,10 @@ public class GalaxyPlanetEntry : MonoBehaviour
     private static string[] GetSkyboxNamesForPlanet(string planetName)
     {
         StarSystem system = GetStarSystem(planetName);
+        string customSkybox = system != null ? (system.skybox ?? "").Trim() : "";
+        if (!string.IsNullOrEmpty(customSkybox))
+            return new string[] { customSkybox };
+
         string planetType = system != null ? system.planetType : string.Empty;
 
         switch ((planetType ?? string.Empty).ToLower())
@@ -1338,6 +1396,55 @@ public class GalaxyPlanetEntry : MonoBehaviour
 
         PlanetDayNightController dn = PlanetDayNightController.Ensure(scene);
         dn.ApplySettings(ts, scene);
+    }
+
+    private void ApplyPlanetOcean(Scene scene)
+    {
+        StarSystem system = GetStarSystem(scene.currentLocation);
+        WaterSettings water = system != null ? system.water : null;
+
+        if (water != null && water.enabled)
+        {
+            PlanetOceanController ocean = PlanetOceanController.Ensure(scene);
+            ocean.ApplySettings(water.level,
+                string.IsNullOrEmpty(water.color) ? "#2E6F8E" : water.color,
+                water.opacity > 0f ? water.opacity : 0.78f,
+                scene);
+        }
+        else if (PlanetOceanController.Instance != null)
+        {
+            GameObject.Destroy(PlanetOceanController.Instance.gameObject);
+        }
+    }
+
+    // Spiral search for ground above the waterline around the entry gate.
+    private bool TryFindDryLand(Scene scene, Vector2 gate, float entryAltitude,
+        out Vector2 dryGate, out float dryGround)
+    {
+        dryGate = gate;
+        dryGround = float.NaN;
+        float[] radii = { 250f, 500f, 1000f, 2000f, 4000f };
+
+        foreach (float radius in radii)
+        {
+            for (int i = 0; i < 8; i++)
+            {
+                float ang = (float)i / 8f * Mathf.PI * 2f;
+                Vector2 candidate = new Vector2(
+                    gate.x + Mathf.Cos(ang) * radius,
+                    gate.y + Mathf.Sin(ang) * radius);
+                float ground = SampleGroundHeight(new Vector3(
+                    candidate.x, entryAltitude + 1000f, candidate.y));
+                if (!float.IsNaN(ground) && ground >= PlanetOceanController.CurrentLevel + 5f)
+                {
+                    dryGate = candidate;
+                    dryGround = ground;
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     // Weighted pick from the pool. When avoidType is set and the pool has

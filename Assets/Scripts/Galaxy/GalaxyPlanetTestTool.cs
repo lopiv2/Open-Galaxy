@@ -13,22 +13,38 @@ public static class GalaxyPlanetTestTool
     // Llamado desde el menu principal (Tools) y desde el menu Tools del editor.
     public static void TestAwingTatooine()
     {
-        GalaxyModeFunctions.SelectedShipType = TestShip;
-        GalaxyModeFunctions.SelectedStartPlanet = TestPlanet;
-        GalaxyModeFunctions.SelectedFaction = GalaxyModeFunctions.GetAllegianceForShip(TestShip);
-        GalaxyModeFunctions.StartGalaxyMode(TestPlanet);
-
-        EnsureAutoEnter(false);
+        TestAwingPlanet(TestPlanet);
     }
 
     // Nuevo modo: igual que el anterior pero la nave aparece ya aterrizada y
     // el personaje a pie, para probar el modo caminar sin aterrizar a mano.
     public static void TestOnFootTatooine()
     {
+        TestOnFootPlanet(TestPlanet);
+    }
+
+    // Versiones parametrizadas: mismo flujo pero en cualquier planeta con
+    // datos en StarSystems.json (usadas por la terrain tool).
+    public static void TestAwingPlanet(string planet)
+    {
+        if (string.IsNullOrEmpty(planet))
+            planet = TestPlanet;
         GalaxyModeFunctions.SelectedShipType = TestShip;
-        GalaxyModeFunctions.SelectedStartPlanet = TestPlanet;
+        GalaxyModeFunctions.SelectedStartPlanet = planet;
         GalaxyModeFunctions.SelectedFaction = GalaxyModeFunctions.GetAllegianceForShip(TestShip);
-        GalaxyModeFunctions.StartGalaxyMode(TestPlanet);
+        GalaxyModeFunctions.StartGalaxyMode(planet);
+
+        EnsureAutoEnter(false);
+    }
+
+    public static void TestOnFootPlanet(string planet)
+    {
+        if (string.IsNullOrEmpty(planet))
+            planet = TestPlanet;
+        GalaxyModeFunctions.SelectedShipType = TestShip;
+        GalaxyModeFunctions.SelectedStartPlanet = planet;
+        GalaxyModeFunctions.SelectedFaction = GalaxyModeFunctions.GetAllegianceForShip(TestShip);
+        GalaxyModeFunctions.StartGalaxyMode(planet);
 
         EnsureAutoEnter(true);
     }

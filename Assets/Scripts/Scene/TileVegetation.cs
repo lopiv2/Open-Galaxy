@@ -71,6 +71,12 @@ public class TileVegetation : MonoBehaviour
                 Vector3 sample = new Vector3(x, 0f, z);
                 float height = generator.GetHeightAtLocalPosition(coordinate, sample);
 
+                // Underwater: failed attempt, so vegetation concentrates on land.
+                if (height < generator.waterLevel)
+                {
+                    continue;
+                }
+
                 if (maxSlope > 0f && maxSlope < 90f)
                 {
                     const float step = 2f;

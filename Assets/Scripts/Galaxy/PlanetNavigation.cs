@@ -241,6 +241,14 @@ public class PlanetNavigation : MonoBehaviour
                     continue;
                 }
 
+                // Ocean worlds: POIs under the waterline get no beacon.
+                if (PlanetOceanController.HasWater && groundY < PlanetOceanController.CurrentLevel)
+                {
+                    Debug.LogWarning("[PlanetNav] POI " + poi.name + " is underwater, beacon skipped.");
+                    poiGroundY.Add(float.NaN);
+                    continue;
+                }
+
                 poiGroundY.Add(groundY);
                 SpawnBeacon(scene, poi, groundY);
                 SpawnPoiLandmark(scene, poi, groundY);
@@ -317,6 +325,13 @@ public class PlanetNavigation : MonoBehaviour
         if (float.IsNaN(groundY))
         {
             Debug.LogWarning("[PlanetNav] No ground for prop " + propType + ", skipped.");
+            yield break;
+        }
+
+        // Ocean worlds: no props on the seabed.
+        if (PlanetOceanController.HasWater && groundY < PlanetOceanController.CurrentLevel)
+        {
+            Debug.LogWarning("[PlanetNav] Prop " + propType + " is underwater, skipped.");
             yield break;
         }
 

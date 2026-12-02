@@ -372,6 +372,17 @@ public class TerrainStreamer : MonoBehaviour
     public float desertAmp = 100f;
     public float hillsAmp = 200f;
     public float mountAmp = 400f;
+    // Biome shares (mountains take the remainder). 0.25/0.25/0.25 = legacy.
+    public float plainsShare = 0.25f;
+    public float desertShare = 0.25f;
+    public float hillsShare = 0.25f;
+    // Uniform vertical offset (ocean worlds sit the terrain below sea level).
+    public float baseHeight;
+    // Water level in terrain metres. NegativeInfinity = dry planet.
+    public bool waterEnabled;
+    public float waterLevel = float.NegativeInfinity;
+    public string waterColor = "#2E6F8E";
+    public float waterOpacity = 0.78f;
 
     private readonly Dictionary<Vector2Int, GameObject> loadedTiles = new();
     private Material sharedOuterMaterial;
@@ -446,6 +457,11 @@ public class TerrainStreamer : MonoBehaviour
         terrainGenerator.desertAmp = desertAmp;
         terrainGenerator.hillsAmp = hillsAmp;
         terrainGenerator.mountAmp = mountAmp;
+        terrainGenerator.plainsShare = plainsShare;
+        terrainGenerator.desertShare = desertShare;
+        terrainGenerator.hillsShare = hillsShare;
+        terrainGenerator.baseHeight = baseHeight;
+        terrainGenerator.waterLevel = waterEnabled ? waterLevel : float.NegativeInfinity;
 
         terrainGenerator.cliffsEnabled = cliffsEnabled;
         terrainGenerator.cliffMesaHeight = cliffMesaHeight;

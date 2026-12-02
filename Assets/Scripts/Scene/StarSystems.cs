@@ -35,6 +35,9 @@ public class StarSystem
     // Optional base name of the close-up detail texture set. The four maps
     // are expected as <name>_d / _n / _h / _ao in the terrain textures folder.
     public string detailTexture;
+    // Optional per-planet skybox material name in Resources/Skyboxes.
+    // Empty = fallback chain by planetType in GalaxyPlanetEntry.
+    public string skybox;
     // Optional per-planet texture overlays (paths, cliff-foot sand, cities...).
     public TerrainOverlay[] overlays;
     // Optional per-planet vegetation (trees, bushes, dry shrubs...). Each entry
@@ -75,6 +78,12 @@ public class StarSystem
     public float timeOfDay; // 0..1 when fixed
     public float dayLengthSeconds;
     public int timeSeed;
+    // Optional per-planet relief profile (see ReliefSettings). Missing block
+    // keeps the historical Tatooine constants, exactly like before.
+    public ReliefSettings relief;
+    // Optional per-planet ocean (see WaterSettings). Missing/disabled block
+    // means a dry planet, exactly like before.
+    public WaterSettings water;
     public string faction;
     public float planetDistance;
     public List<StarSystemSun> suns;
@@ -231,6 +240,32 @@ public class StarSystemSun
     public float angle;
     public float distance;
     public float scale;
+}
+
+// Per-planet relief profile ("relief" block). Missing block = Tatooine
+// constants (the historical look). Amps are in metres, shares sum to ~1.
+[System.Serializable]
+public class ReliefSettings
+{
+    public float plainsAmp = 25f;
+    public float desertAmp = 90f;
+    public float hillsAmp = 120f;
+    public float mountAmp = 220f;
+    public float plainsShare = 0.25f;
+    public float desertShare = 0.25f;
+    public float hillsShare = 0.25f;
+    public float baseHeight;
+}
+
+// Per-planet ocean ("water" block). Missing/disabled = dry planet, exactly
+// like before. Level is in the same metres as terrain heights.
+[System.Serializable]
+public class WaterSettings
+{
+    public bool enabled;
+    public float level;
+    public string color = "#2E6F8E";
+    public float opacity = 0.78f;
 }
 
 // A stop of a star system on a hyperroute, read from StarSystems.json

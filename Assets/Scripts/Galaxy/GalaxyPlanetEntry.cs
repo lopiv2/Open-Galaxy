@@ -106,8 +106,6 @@ public class GalaxyPlanetEntry : MonoBehaviour
     private float savedSceneRadius = 15000f;
     private Vector3 savedAnchorPosition = Vector3.zero;
     private bool savedAnchorValid = false;
-    private float planetLogTimer = 0f;
-    private const float PlanetLogInterval = 1f;
 
     void Awake()
     {
@@ -381,7 +379,6 @@ public class GalaxyPlanetEntry : MonoBehaviour
         savedAnchorPosition = scene.transform.position;
         savedAnchorValid = true;
         scene.transform.position = Vector3.zero;
-        Debug.Log("[PlanetDiag] entry anchor was " + savedAnchorPosition + ", reset to zero.");
 
         // Wide turn-around limit for planet roaming (restored on exit).
         savedSceneRadius = scene.sceneRadius;
@@ -397,6 +394,7 @@ public class GalaxyPlanetEntry : MonoBehaviour
         SpawnTerrain(scene);
         SpawnCloudDeck(mainShip.transform.position, activeCloud);
         ApplyPlanetWeatherAndTime(scene);
+        PlanetClockHud.Ensure();
 
         // Let TerrainStreamer build tiles and physics cook their colliders
         // before sampling the ground below the spawn point.
@@ -411,7 +409,6 @@ public class GalaxyPlanetEntry : MonoBehaviour
             ? entryAltitude
             : Mathf.Max(entryAltitude, groundAtSpawn + EntryAltitudeMargin);
         mainShip.transform.position = new Vector3(gate.x, safeAltitude, gate.y);
-        Debug.Log("[PlanetDiag] spawned at " + mainShip.transform.position + " (ground " + groundAtSpawn + ").");
 
         PlanetNavigation.BeginForPlanet(scene, cachedLocation);
 
@@ -536,28 +533,6 @@ public class GalaxyPlanetEntry : MonoBehaviour
         // MinClearance clamp below can't push the ship upward.
         float agl = float.IsNaN(groundHeight) ? float.PositiveInfinity : scene.mainShip.transform.position.y - groundHeight;
 
-        planetLogTimer += Time.deltaTime;
-
-        if (planetLogTimer >= PlanetLogInterval)
-        {
-            planetLogTimer = 0f;
-            Vector3 anchorPos = scene.transform.position;
-            float distToCenter = Vector3.Distance(scene.mainShip.transform.position, anchorPos);
-            string camY = "n/a";
-
-            if (scene.ogCamera != null && scene.ogCamera.mainCamera != null)
-            {
-                camY = scene.ogCamera.mainCamera.transform.position.y.ToString("F1");
-            }
-
-            Debug.Log("[PlanetDiag] shipY=" + scene.mainShip.transform.position.y.ToString("F1")
-                + " groundY=" + groundHeight.ToString("F1")
-                + " agl=" + agl.ToString("F1")
-                + " anchorY=" + anchorPos.y.ToString("F1")
-                + " camY=" + camY
-                + " distToCenter=" + distToCenter.ToString("F1"));
-        }
-
         if (float.IsNaN(groundHeight) == false && agl < MinClearance && IsLanded == false)
         {
             Vector3 shipPos = scene.mainShip.transform.position;
@@ -649,7 +624,6 @@ public class GalaxyPlanetEntry : MonoBehaviour
         {
             scene.transform.position = savedAnchorPosition;
             savedAnchorValid = false;
-            Debug.Log("[PlanetDiag] exit anchor restored to " + savedAnchorPosition + ".");
         }
 
         SceneFunctions.SetSceneRadius(savedSceneRadius);
@@ -664,6 +638,7 @@ public class GalaxyPlanetEntry : MonoBehaviour
         // the starfield skybox and deep fog).
         SceneFunctions.SetSkybox("space", true);
         SceneFunctions.SetFogDistanceAndColor(30000f, 40000f, "#000000");
+        SceneFunctions.SetLighting("#E2EAF4", false, 1, 1, 0, 0, 0, 60, 0, 0);
 
         if (keepPosition == false && mainShip != null)
         {
@@ -703,7 +678,6 @@ public class GalaxyPlanetEntry : MonoBehaviour
         {
             scene.transform.position = savedAnchorPosition;
             savedAnchorValid = false;
-            Debug.Log("[PlanetDiag] cleanup anchor restored to " + savedAnchorPosition + ".");
         }
 
         if (scene != null)
@@ -721,6 +695,7 @@ public class GalaxyPlanetEntry : MonoBehaviour
         // the starfield skybox and deep fog).
         SceneFunctions.SetSkybox("space", true);
         SceneFunctions.SetFogDistanceAndColor(30000f, 40000f, "#000000");
+        SceneFunctions.SetLighting("#E2EAF4", false, 1, 1, 0, 0, 0, 60, 0, 0);
 
         state = EntryState.InSpace;
         IsOnPlanet = false;
@@ -731,6 +706,21 @@ public class GalaxyPlanetEntry : MonoBehaviour
     private void DestroyTerrain()
     {
         PlanetNavigation.EndAll();
+
+        if (PlanetWeatherController.Instance != null)
+        {
+            GameObject.Destroy(PlanetWeatherController.Instance.gameObject);
+        }
+        if (PlanetDayNightController.Instance != null)
+        {
+            GameObject.Destroy(PlanetDayNightController.Instance.gameObject);
+        }
+
+        PlanetClockHud clock = GameObject.FindAnyObjectByType<PlanetClockHud>();
+        if (clock != null)
+        {
+            GameObject.Destroy(clock.gameObject);
+        }
 
         if (streamer != null)
         {
@@ -1266,48 +1256,53 @@ public class GalaxyPlanetEntry : MonoBehaviour
 
     // Roof per planetType from PlanetTypes.json. Unknown/missing fields fall
     // back to the old Tatooine look so existing saves keep working.
+    private static int s_WeatherVisitCount = 0;
+
     private void ApplyPlanetWeatherAndTime(Scene scene)
     {
         StarSystem system = GetStarSystem(scene.currentLocation);
         PlanetType def = GetPlanetTypeDef(system != null ? system.planetType : null);
 
-        // Weather
-        string wType = system != null && !string.IsNullOrEmpty(system.weatherType) ? system.weatherType : (def != null ? def.defaultWeather : "clear");
-        float wInt = system != null && system.weatherIntensity > 0f ? system.weatherIntensity : (def != null && def.defaultWeatherIntensity > 0f ? def.defaultWeatherIntensity : 0.5f);
-        int wSeed = system != null && system.weatherSeed != 0 ? system.weatherSeed : (system != null ? system.seed : 0);
+        // Weather pool: weatherOptions when present, else the single fallback.
+        string fallbackType = system != null && !string.IsNullOrEmpty(system.weatherType) ? system.weatherType : (def != null ? def.defaultWeather : "clear");
+        float fallbackInt = system != null && system.weatherIntensity > 0f ? system.weatherIntensity : (def != null && def.defaultWeatherIntensity > 0f ? def.defaultWeatherIntensity : 0.5f);
+        int baseSeed = system != null && system.weatherSeed != 0 ? system.weatherSeed : (system != null ? system.seed : 0);
 
-        // Multiple weather options (weighted) if provided
-        if (system != null && system.weatherOptions != null && system.weatherOptions.Length > 0)
+        List<WeatherOption> pool = new List<WeatherOption>();
+        if (system != null && system.weatherOptions != null)
         {
-            float total = 0f;
-            for (int i = 0; i < system.weatherOptions.Length; i++)
+            foreach (WeatherOption o in system.weatherOptions)
             {
-                if (system.weatherOptions[i] != null)
-                    total += Mathf.Max(0f, system.weatherOptions[i].weight);
-            }
-            if (total > 0f)
-            {
-                UnityEngine.Random.InitState(wSeed == 0 ? 12345 : wSeed);
-                float r = UnityEngine.Random.Range(0f, total);
-                float acc = 0f;
-                for (int i = 0; i < system.weatherOptions.Length; i++)
-                {
-                    WeatherOption opt = system.weatherOptions[i];
-                    if (opt == null) continue;
-                    acc += Mathf.Max(0f, opt.weight);
-                    if (r <= acc)
-                    {
-                        wType = opt.type;
-                        if (opt.intensity > 0f) wInt = Mathf.Clamp01(opt.intensity);
-                        break;
-                    }
-                }
+                if (o != null && !string.IsNullOrEmpty(o.type) && o.weight > 0f)
+                    pool.Add(o);
             }
         }
+        if (pool.Count == 0)
+            pool.Add(new WeatherOption { type = fallbackType, weight = 1f, intensity = fallbackInt });
+
+        bool deterministic = system != null && system.weatherDeterministic;
+        s_WeatherVisitCount++;
+        System.Random rng;
+        if (deterministic)
+        {
+            rng = new System.Random(baseSeed == 0 ? 12345 : baseSeed);
+        }
+        else
+        {
+            int mixed = (baseSeed == 0 ? 12345 : baseSeed)
+                ^ System.Environment.TickCount
+                ^ (s_WeatherVisitCount * 7919);
+            rng = new System.Random(mixed);
+        }
+
+        WeatherOption picked = RollWeatherOption(pool, rng, null);
+        string wType = picked != null ? picked.type : fallbackType;
+        float wInt = picked != null && picked.intensity > 0f ? Mathf.Clamp01(picked.intensity) : fallbackInt;
 
         PlanetWeatherController.WeatherSettings ws = new PlanetWeatherController.WeatherSettings();
         ws.intensity = wInt;
-        ws.seed = wSeed;
+        // Fresh seed per entry so wind/gusts vary too (unless deterministic).
+        ws.seed = deterministic ? (baseSeed == 0 ? 12345 : baseSeed) : rng.Next(int.MinValue, int.MaxValue);
         ws.auto = system != null && system.weatherAuto;
 
         string wt = (wType ?? "clear").Trim().ToLowerInvariant();
@@ -1326,6 +1321,8 @@ public class GalaxyPlanetEntry : MonoBehaviour
 
         PlanetWeatherController weather = PlanetWeatherController.Ensure(scene);
         weather.ApplySettings(ws, scene);
+        float changeEvery = system != null ? Mathf.Max(0f, system.weatherChangeSeconds) : 0f;
+        weather.ConfigureRotation(pool.ToArray(), changeEvery, baseSeed, !deterministic, scene.currentLocation);
 
         // Time
         string mode = system != null && !string.IsNullOrEmpty(system.timeOfDayMode) ? system.timeOfDayMode : (def != null ? def.defaultTimeOfDayMode : "fixed");
@@ -1341,6 +1338,43 @@ public class GalaxyPlanetEntry : MonoBehaviour
 
         PlanetDayNightController dn = PlanetDayNightController.Ensure(scene);
         dn.ApplySettings(ts, scene);
+    }
+
+    // Weighted pick from the pool. When avoidType is set and the pool has
+    // other types, re-rolls so the weather visibly changes.
+    internal static WeatherOption RollWeatherOption(List<WeatherOption> pool, System.Random rng, string avoidType)
+    {
+        if (pool == null || pool.Count == 0 || rng == null)
+            return null;
+        float total = 0f;
+        foreach (WeatherOption o in pool)
+        {
+            if (o != null) total += Mathf.Max(0f, o.weight);
+        }
+        if (total <= 0f)
+            return pool[0];
+
+        for (int attempt = 0; attempt < 5; attempt++)
+        {
+            float r = (float)(rng.NextDouble() * total);
+            float acc = 0f;
+            foreach (WeatherOption o in pool)
+            {
+                if (o == null) continue;
+                acc += Mathf.Max(0f, o.weight);
+                if (r <= acc)
+                {
+                    if (!string.IsNullOrEmpty(avoidType)
+                        && pool.Count > 1
+                        && string.Equals(o.type, avoidType, System.StringComparison.OrdinalIgnoreCase))
+                    {
+                        break; // try again for a different type
+                    }
+                    return o;
+                }
+            }
+        }
+        return pool[0];
     }
 
     private static CloudProfile GetCloudProfile(string planetName)

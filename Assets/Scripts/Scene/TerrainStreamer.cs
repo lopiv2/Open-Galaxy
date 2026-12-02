@@ -1936,7 +1936,6 @@ public class TerrainStreamer : MonoBehaviour
                 string target = i + 1 < names.Count ? names[i + 1] : "destino";
                 runtime.routeStatus = AppendRouteStatus(
                     runtime.routeStatus, "Tramo a " + target + ": " + warning);
-                Debug.LogWarning("[TerrainStreamer] Tramo a " + target + ": " + warning);
             }
 
             if (route.Count - 1 > budgets[i])
@@ -1981,7 +1980,6 @@ public class TerrainStreamer : MonoBehaviour
         if (!reachedTarget)
         {
             runtime.routeStatus = warning ?? "Ruta recortada.";
-            Debug.LogWarning("[TerrainStreamer] " + runtime.routeStatus);
         }
 
         AddRouteSegments(runtime, route);

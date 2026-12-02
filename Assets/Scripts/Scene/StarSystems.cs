@@ -64,6 +64,12 @@ public class StarSystem
     public int weatherSeed;
     public bool weatherAuto;
     public WeatherOption[] weatherOptions;
+    // When true the weather roll is deterministic (weatherSeed decides, same
+    // result every entry). When false (default) each entry rolls differently.
+    public bool weatherDeterministic;
+    // Seconds between automatic weather changes while on the planet.
+    // 0 = weather is picked once per entry and stays.
+    public float weatherChangeSeconds;
     // Day/night cycle (optional).
     public string timeOfDayMode; // fixed | cycle
     public float timeOfDay; // 0..1 when fixed

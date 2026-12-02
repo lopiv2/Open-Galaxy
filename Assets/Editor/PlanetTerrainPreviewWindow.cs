@@ -54,6 +54,8 @@ public class PlanetTerrainPreviewWindow : EditorWindow
     [SerializeField] private float draftWeatherIntensity = 0.5f;
     [SerializeField] private int draftWeatherSeed = 0;
     [SerializeField] private bool draftWeatherAuto = false;
+    [SerializeField] private bool draftWeatherDeterministic = false;
+    [SerializeField] private float draftWeatherChangeSeconds = 0f;
     [SerializeField] private WeatherOption[] draftWeatherOptions = new WeatherOption[0];
     [SerializeField] private string draftTimeOfDayMode = "fixed";
     [SerializeField] private float draftTimeOfDay = 0.5f;
@@ -469,6 +471,8 @@ public class PlanetTerrainPreviewWindow : EditorWindow
         draftWeatherIntensity = EditorGUILayout.Slider("Weather Intensity", draftWeatherIntensity, 0f, 1f);
         draftWeatherSeed = EditorGUILayout.IntField("Weather Seed (0=usa seed)", draftWeatherSeed);
         draftWeatherAuto = EditorGUILayout.Toggle("Weather Auto", draftWeatherAuto);
+        draftWeatherDeterministic = EditorGUILayout.Toggle("Weather Deterministic (misma seed = mismo clima)", draftWeatherDeterministic);
+        draftWeatherChangeSeconds = EditorGUILayout.FloatField("Weather Change Seconds (0=sin rotación)", draftWeatherChangeSeconds);
 
         EditorGUILayout.Space(2f);
         EditorGUILayout.LabelField("Weather Options (varios climas, peso + intensidad)", EditorStyles.boldLabel);
@@ -2987,6 +2991,8 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             draftWeatherIntensity = 0.5f;
             draftWeatherSeed = 0;
             draftWeatherAuto = false;
+            draftWeatherDeterministic = false;
+            draftWeatherChangeSeconds = 0f;
             draftWeatherOptions = new WeatherOption[0];
             draftTimeOfDayMode = "fixed";
             draftTimeOfDay = 0.5f;
@@ -3008,6 +3014,8 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             draftWeatherIntensity = system.weatherIntensity > 0f ? system.weatherIntensity : 0.5f;
             draftWeatherSeed = system.weatherSeed;
             draftWeatherAuto = system.weatherAuto;
+            draftWeatherDeterministic = system.weatherDeterministic;
+            draftWeatherChangeSeconds = system.weatherChangeSeconds;
             draftWeatherOptions = system.weatherOptions != null ? CloneWeatherOptions(system.weatherOptions) : new WeatherOption[0];
             draftTimeOfDayMode = string.IsNullOrEmpty(system.timeOfDayMode) ? "fixed" : system.timeOfDayMode;
             draftTimeOfDay = system.timeOfDay > 0f ? system.timeOfDay : 0.5f;
@@ -3085,6 +3093,8 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             weatherIntensity = draftWeatherIntensity,
             weatherSeed = draftWeatherSeed,
             weatherAuto = draftWeatherAuto,
+            weatherDeterministic = draftWeatherDeterministic,
+            weatherChangeSeconds = draftWeatherChangeSeconds,
             weatherOptions = CloneWeatherOptions(draftWeatherOptions),
             timeOfDayMode = draftTimeOfDayMode,
             timeOfDay = draftTimeOfDay,
@@ -3228,6 +3238,14 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             planetObject = ReplaceJsonField(planetObject, "weatherAuto",
                 draftWeatherAuto ? "true" : "false",
                 GetFieldIndent(planetObject, "weatherAuto", nl), nl);
+
+            planetObject = ReplaceJsonField(planetObject, "weatherDeterministic",
+                draftWeatherDeterministic ? "true" : "false",
+                GetFieldIndent(planetObject, "weatherDeterministic", nl), nl);
+
+            planetObject = ReplaceJsonField(planetObject, "weatherChangeSeconds",
+                draftWeatherChangeSeconds.ToString(CultureInfo.InvariantCulture),
+                GetFieldIndent(planetObject, "weatherChangeSeconds", nl), nl);
 
             planetObject = ReplaceJsonField(planetObject, "weatherOptions",
                 SerializeWeatherOptions(draftWeatherOptions, GetFieldIndent(planetObject, "weatherOptions", nl), nl),

@@ -489,13 +489,9 @@ public static class HudFunctions
 
     private static void LogTintChange(ref string last, string site, string relation, Color color)
     {
-        string line = "[Hud] " + site + " relation=" + relation + " color=" + color.ToString();
-
-        if (line != last)
-        {
-            last = line;
-            Debug.Log(line);
-        }
+        // Console logging removed (spammed every relation change); the tint is
+        // still applied, only the Debug.Log line is gone.
+        last = "[Hud] " + site + " relation=" + relation + " color=" + color.ToString();
     }
     //Relation colour shared by target braces, edge arrow and radar dots:
     //green friend, red enemy, untouched white neutral.
@@ -571,10 +567,6 @@ public static class HudFunctions
         {
             Debug.LogWarning("[Hud] Target frame sprite missing: 'Hud/Target_frame_" + relation + "', keeping neutral.");
             frame = Resources.Load<Sprite>("Hud/Target_frame_neutral");
-        }
-        else
-        {
-            Debug.Log("[Hud] Target frame sprite loaded: '" + frame.name + "' for relation '" + relation + "'.");
         }
 
         if (frame != null)

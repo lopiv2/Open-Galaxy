@@ -1,0 +1,105 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &2612009615211712030
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8755438397921694978}
+  - component: {fileID: 8165440072490037745}
+  - component: {fileID: 4535150579910991285}
+  m_Layer: 0
+  m_Name: Sequoiadendron giganteum RT_LOD1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8755438397921694978
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2612009615211712030}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &8165440072490037745
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2612009615211712030}
+  m_Mesh: {fileID: -169490632746330835, guid: 66d13e267bdc3a1449e460c4f164b774, type: 3}
+--- !u!23 &4535150579910991285
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2612009615211712030}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 1a010df981d26374bb92256912772700, type: 2}
+  - {fileID: 2100000, guid: bc279eae3aaf80f40a823daeca2cbb1b, type: 2}
+  - {fileID: 2100000, guid: aa3b853aa4bb72e4894674a8ed486780, type: 2}
+  - {fileID: 2100000, guid: 49db5a6ea4da1f144ac78730b7c8b74a, type: 2}
+  - {fileID: 2100000, guid: f2f2bceee944ea14f991e1603fd6d25e, type: 2}
+  - {fileID: 2100000, guid: 87c5a50c577e4f348af25b56afad4c2b, type: 2}
+  - {fileID: 2100000, guid: e4fa99c8cc5f5624db8323b476837a57, type: 2}
+  - {fileID: 2100000, guid: a72e24d7b0e6e0043861500dd193c978, type: 2}
+  - {fileID: 2100000, guid: 3fa489f07b069714eb65e789d225aa97, type: 2}
+  - {fileID: 2100000, guid: 9d4fa000d00807d44b41d6395cc8a386, type: 2}
+  - {fileID: 2100000, guid: 1cc8f188ca7df11428f1b11288586f42, type: 2}
+  - {fileID: 2100000, guid: 8f44ec54e9929a7458b900d3857c8275, type: 2}
+  - {fileID: 2100000, guid: 8314105ba824c4d4b9ef958819941b59, type: 2}
+  - {fileID: 2100000, guid: 839afe1c11a7d7b45b0a7d7d1633056d, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}

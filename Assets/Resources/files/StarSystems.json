@@ -8818,7 +8818,7 @@
           "folder": "objects/trees/",
           "prefab": "Sequoiadendron giganteum RT_LOD0",
           "material": "",
-          "countPerTile": 3,
+          "countPerTile": 20,
           "minScale": 0.8,
           "maxScale": 1.2,
           "maxSlope": 35.0,

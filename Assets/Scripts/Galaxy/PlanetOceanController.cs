@@ -103,6 +103,14 @@ public class PlanetOceanController : MonoBehaviour
     void LateUpdate()
     {
         if (planeGO == null) return;
+        // Sin nivel valido (planeta seco o transicion): no asignar una
+        // posicion no finita, Unity loguea un error por frame.
+        if (float.IsNaN(CurrentLevel) || float.IsInfinity(CurrentLevel))
+        {
+            if (planeGO.activeSelf) planeGO.SetActive(false);
+            return;
+        }
+        if (!planeGO.activeSelf) planeGO.SetActive(true);
         Camera cam = Camera.main;
         Vector3 anchor = cam != null ? cam.transform.position : Vector3.zero;
         planeGO.transform.position = new Vector3(anchor.x, CurrentLevel, anchor.z);

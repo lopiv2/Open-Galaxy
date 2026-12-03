@@ -34,6 +34,18 @@ public static class GalaxyPlanetTestMenu
         TestPlanetInEditor(GalaxyPlanetTestTool.TestPlanet, true);
     }
 
+    [UnityEditor.MenuItem("Tools/Open Galaxy/Test X-Wing en Endor (planeta)")]
+    private static void RunEndorTest()
+    {
+        TestPlanetInEditor("Endor", false);
+    }
+
+    [UnityEditor.MenuItem("Tools/Open Galaxy/Test a pie en Endor (aterrizado)")]
+    private static void RunEndorFootTest()
+    {
+        TestPlanetInEditor("Endor", true);
+    }
+
     // Entry point for other editor windows (e.g. terrain preview): tests the
     // descent on any planet, entering Play mode first if needed.
     public static void TestPlanetInEditor(string planet, bool footTest)

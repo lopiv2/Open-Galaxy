@@ -230,7 +230,7 @@ Material:
     - _Metallic: 0
     - _MiterSoftness: 0.02
     - _OcclusionStrength: 1
-    - _OverlayEnabled: 1
+    - _OverlayEnabled: 0
     - _Parallax: 0.005
     - _QueueOffset: 0
     - _ReceiveShadows: 1

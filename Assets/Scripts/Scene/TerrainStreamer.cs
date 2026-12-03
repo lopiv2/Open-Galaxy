@@ -2121,6 +2121,7 @@ public class TerrainStreamer : MonoBehaviour
             }
 
             Material source = renderer != null ? renderer.sharedMaterial : null;
+            Material[] sources = renderer != null ? renderer.sharedMaterials : null;
 
             if (string.IsNullOrEmpty(settings.material) == false)
             {
@@ -2128,6 +2129,7 @@ public class TerrainStreamer : MonoBehaviour
                 if (overrideMaterial != null)
                 {
                     source = overrideMaterial;
+                    sources = null;
                 }
                 else
                 {
@@ -2135,15 +2137,117 @@ public class TerrainStreamer : MonoBehaviour
                 }
             }
 
-            if (source == null)
+            if (source == null && (sources == null || sources.Length == 0))
             {
                 Debug.LogWarning($"TerrainStreamer: vegetation '{settings.prefab}' has no material.");
                 continue;
             }
 
-            // Runtime instance: wind values can be tuned per planet without
-            // writing the values back into the shared material asset.
-            Material runtimeMaterial = new Material(source);
+            // Runtime instances: wind values can be tuned per planet without
+            // writing the values back into the shared material assets.
+            // Single override material (old behaviour) applies to every submesh.
+            // Without override, keep one runtime instance per embedded submesh
+            // material so multi-material trees (trunk + foliage) render whole.
+            int subMeshCount = Mathf.Max(1, filter.sharedMesh.subMeshCount);
+            Material[] runtimeMaterials = new Material[subMeshCount];
+            float windHeight = Mathf.Max(0.001f, filter.sharedMesh.bounds.size.y);
+
+            for (int m = 0; m < subMeshCount; m++)
+            {
+                Material slotSource = source;
+                if (sources != null && sources.Length > 0)
+                    slotSource = sources[Mathf.Min(m, sources.Length - 1)];
+                if (slotSource == null)
+                    continue;
+
+                Material runtimeMaterial = new Material(slotSource);
+                runtimeMaterial.enableInstancing = true;
+
+                if (runtimeMaterial.HasProperty("_WindStrength"))
+                    runtimeMaterial.SetFloat("_WindStrength", settings.windStrength);
+                if (runtimeMaterial.HasProperty("_WindSpeed"))
+                    runtimeMaterial.SetFloat("_WindSpeed", settings.windSpeed);
+                if (runtimeMaterial.HasProperty("_WindFrequency"))
+                    runtimeMaterial.SetFloat("_WindFrequency", settings.windFrequency);
+                if (runtimeMaterial.HasProperty("_WindHeight"))
+                    runtimeMaterial.SetFloat("_WindHeight", windHeight);
+
+                runtimeMaterials[m] = runtimeMaterial;
+            }
+
+            if (runtimeMaterials[0] == null)
+            {
+                Debug.LogWarning($"TerrainStreamer: vegetation '{settings.prefab}' has no usable material.");
+                continue;
+            }
+
+            // Fill holes (fewer materials than submeshes) with the first one.
+            for (int m = 0; m < subMeshCount; m++)
+                if (runtimeMaterials[m] == null)
+                    runtimeMaterials[m] = runtimeMaterials[0];
+
+            // Optional LOD mesh (decimated PlantFactory LOD1). Same folder.
+            Mesh lodMesh = null;
+            Material[] lodMaterials = null;
+            if (string.IsNullOrEmpty(settings.lodPrefab) == false)
+            {
+                GameObject lodPrefab = Resources.Load<GameObject>(folder + settings.lodPrefab);
+                if (lodPrefab == null)
+                {
+                    Debug.LogWarning($"TerrainStreamer: vegetation LOD prefab not found at Resources/{folder}{settings.lodPrefab}");
+                }
+                else
+                {
+                    MeshFilter lodFilter = lodPrefab.GetComponentInChildren<MeshFilter>(true);
+                    MeshRenderer lodRenderer = lodPrefab.GetComponentInChildren<MeshRenderer>(true);
+                    if (lodFilter == null || lodFilter.sharedMesh == null)
+                    {
+                        Debug.LogWarning($"TerrainStreamer: vegetation LOD '{settings.lodPrefab}' has no mesh.");
+                    }
+                    else
+                    {
+                        lodMesh = lodFilter.sharedMesh;
+                        Material lodSingle = lodRenderer != null ? lodRenderer.sharedMaterial : null;
+                        Material[] lodSources = lodRenderer != null ? lodRenderer.sharedMaterials : null;
+                        if (string.IsNullOrEmpty(settings.lodMaterial) == false)
+                        {
+                            Material lodOverride = Resources.Load<Material>(folder + settings.lodMaterial);
+                            if (lodOverride != null) { lodSingle = lodOverride; lodSources = null; }
+                        }
+                        lodMaterials = BuildRuntimeMaterials(lodMesh, lodSources, lodSingle, settings);
+                    }
+                }
+            }
+
+            prototypes.Add(new VegetationPrototype
+            {
+                mesh = filter.sharedMesh,
+                material = runtimeMaterials[0],
+                materials = runtimeMaterials,
+                lodMesh = lodMesh,
+                lodMaterials = lodMaterials,
+                settings = settings
+            });
+        }
+
+        return prototypes.ToArray();
+    }
+
+    private Material[] BuildRuntimeMaterials(Mesh mesh, Material[] sources, Material single, VegetationSettings settings)
+    {
+        int subMeshCount = Mathf.Max(1, mesh.subMeshCount);
+        Material[] runtimeMaterials = new Material[subMeshCount];
+        float windHeight = Mathf.Max(0.001f, mesh.bounds.size.y);
+
+        for (int m = 0; m < subMeshCount; m++)
+        {
+            Material slotSource = single;
+            if (sources != null && sources.Length > 0)
+                slotSource = sources[Mathf.Min(m, sources.Length - 1)];
+            if (slotSource == null)
+                continue;
+
+            Material runtimeMaterial = new Material(slotSource);
             runtimeMaterial.enableInstancing = true;
 
             if (runtimeMaterial.HasProperty("_WindStrength"))
@@ -2153,17 +2257,19 @@ public class TerrainStreamer : MonoBehaviour
             if (runtimeMaterial.HasProperty("_WindFrequency"))
                 runtimeMaterial.SetFloat("_WindFrequency", settings.windFrequency);
             if (runtimeMaterial.HasProperty("_WindHeight"))
-                runtimeMaterial.SetFloat("_WindHeight", Mathf.Max(0.001f, filter.sharedMesh.bounds.size.y));
+                runtimeMaterial.SetFloat("_WindHeight", windHeight);
 
-            prototypes.Add(new VegetationPrototype
-            {
-                mesh = filter.sharedMesh,
-                material = runtimeMaterial,
-                settings = settings
-            });
+            runtimeMaterials[m] = runtimeMaterial;
         }
 
-        return prototypes.ToArray();
+        if (runtimeMaterials[0] == null)
+            return null;
+
+        for (int m = 0; m < subMeshCount; m++)
+            if (runtimeMaterials[m] == null)
+                runtimeMaterials[m] = runtimeMaterials[0];
+
+        return runtimeMaterials;
     }
 
     // A tile loaded far away gets its vegetation when it later enters the

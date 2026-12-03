@@ -8811,7 +8811,28 @@
         "highDetailRadiusKm": 0.0
       },
       "overlays": [],
-      "vegetation": [],
+      "vegetation": [
+        {
+          "enabled": true,
+          "label": "Sequoia test Endor",
+          "folder": "objects/trees/",
+          "prefab": "Sequoiadendron giganteum RT_LOD0",
+          "material": "",
+          "countPerTile": 3,
+          "minScale": 0.8,
+          "maxScale": 1.2,
+          "maxSlope": 35.0,
+          "maxDistance": 1500.0,
+          "lodPrefab": "Sequoiadendron giganteum RT_LOD1",
+          "lodMaterial": "",
+          "lodDistance": 400.0,
+          "placementAttempts": 6,
+          "windStrength": 0.05,
+          "windSpeed": 2.2,
+          "windFrequency": 0.15,
+          "seedOffset": 99
+        }
+      ],
       "skybox": "sky_clouds01"
     },
     {

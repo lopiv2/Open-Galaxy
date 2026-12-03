@@ -1340,6 +1340,9 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             entry.maxScale = Mathf.Max(entry.minScale, EditorGUILayout.FloatField("Escala máxima", entry.maxScale));
             entry.maxSlope = Mathf.Max(0f, EditorGUILayout.FloatField("Pendiente máx. (0 = todas)", entry.maxSlope));
             entry.maxDistance = Mathf.Max(0f, EditorGUILayout.FloatField("Distancia máx. (m)", entry.maxDistance));
+            entry.lodPrefab = DrawPrefabPicker("LOD prefab (opcional)", entry.lodPrefab, vegetationPrefabOptions);
+            entry.lodMaterial = DrawPrefabPicker("LOD material (opcional)", entry.lodMaterial, vegetationMaterialOptions);
+            entry.lodDistance = Mathf.Max(0f, EditorGUILayout.FloatField("Distancia LOD (m, 0 = sin LOD)", entry.lodDistance));
             entry.placementAttempts = Mathf.Max(1, EditorGUILayout.IntField("Intentos de colocación", entry.placementAttempts));
             entry.seedOffset = EditorGUILayout.IntField("Seed offset", entry.seedOffset);
 
@@ -2530,8 +2533,22 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             {
                 foreach (VegetationPrototype prototype in vegetationPrototypes)
                 {
-                    if (prototype != null && prototype.material != null)
+                    if (prototype == null)
+                        continue;
+                    if (prototype.materials != null)
+                    {
+                        foreach (Material m in prototype.materials)
+                            if (m != null && !generatedMaterials.Contains(m))
+                                generatedMaterials.Add(m);
+                    }
+                    else if (prototype.material != null)
                         generatedMaterials.Add(prototype.material);
+                    if (prototype.lodMaterials != null)
+                    {
+                        foreach (Material m in prototype.lodMaterials)
+                            if (m != null && !generatedMaterials.Contains(m))
+                                generatedMaterials.Add(m);
+                    }
                 }
             }
         }
@@ -5298,6 +5315,9 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             AppendField(builder, fieldIndent, "maxScale", Num(entry.maxScale), true, nl);
             AppendField(builder, fieldIndent, "maxSlope", Num(entry.maxSlope), true, nl);
             AppendField(builder, fieldIndent, "maxDistance", Num(entry.maxDistance), true, nl);
+            AppendField(builder, fieldIndent, "lodPrefab", JsonString(entry.lodPrefab), true, nl);
+            AppendField(builder, fieldIndent, "lodMaterial", JsonString(entry.lodMaterial), true, nl);
+            AppendField(builder, fieldIndent, "lodDistance", Num(entry.lodDistance), true, nl);
             AppendField(builder, fieldIndent, "placementAttempts",
                 entry.placementAttempts.ToString(CultureInfo.InvariantCulture), true, nl);
             AppendField(builder, fieldIndent, "windStrength", Num(entry.windStrength), true, nl);

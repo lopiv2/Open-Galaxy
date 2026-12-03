@@ -17,7 +17,10 @@ public class TileVegetation : MonoBehaviour
     private const int MaxInstancesPerBatch = 1023;
 
     private Mesh mesh;
-    private Material material;
+    private Material[] materials;
+    private Mesh lodMesh;
+    private Material[] lodMaterials;
+    private float lodDistanceSqr;
     private Matrix4x4[] localMatrices;
     private Matrix4x4[][] worldBatches;
     private int[] batchCounts;
@@ -44,12 +47,16 @@ public class TileVegetation : MonoBehaviour
         VegetationPrototype prototype, Transform viewer)
     {
         mesh = prototype.mesh;
-        material = prototype.material;
+        materials = prototype.materials;
+        lodMesh = prototype.lodMesh;
+        lodMaterials = prototype.lodMaterials;
         this.viewer = viewer;
 
         VegetationSettings settings = prototype.settings;
         float distance = Mathf.Max(1f, settings.maxDistance);
         maxDistanceSqr = distance * distance;
+        float lodDist = Mathf.Max(0f, settings.lodDistance);
+        lodDistanceSqr = lodDist * lodDist;
 
         int requested = Mathf.Max(0, settings.countPerTile);
         int maxAttempts = Mathf.Clamp(settings.placementAttempts, 1, 16);
@@ -181,7 +188,7 @@ public class TileVegetation : MonoBehaviour
     {
         if (!initialized || localMatrices == null || localMatrices.Length == 0
             || worldBatches == null || batchCounts == null
-            || mesh == null || material == null)
+            || mesh == null || materials == null || materials.Length == 0)
         {
             return;
         }
@@ -196,37 +203,55 @@ public class TileVegetation : MonoBehaviour
             : (Camera.main != null ? Camera.main.transform : null);
 
         // No viewer (e.g. a standalone editor preview) means no distance culling.
+        // Per-tile LOD: beyond lodDistance draw the decimated mesh instead.
+        Mesh drawMesh = mesh;
+        Material[] drawMaterials = materials;
         if (target != null)
         {
             Bounds worldBounds = new Bounds(
                 transform.TransformPoint(localBounds.center),
                 Vector3.Scale(localBounds.size, transform.lossyScale));
 
-            if (worldBounds.SqrDistance(target.position) > maxDistanceSqr)
+            float sqrDist = worldBounds.SqrDistance(target.position);
+            if (sqrDist > maxDistanceSqr)
             {
                 return;
             }
+            if (lodMesh != null && lodMaterials != null && lodMaterials.Length > 0
+                && lodDistanceSqr > 0f && sqrDist > lodDistanceSqr)
+            {
+                drawMesh = lodMesh;
+                drawMaterials = lodMaterials;
+            }
         }
 
-        for (int batch = 0; batch < worldBatches.Length; batch++)
+        int subMeshCount = Mathf.Clamp(drawMesh.subMeshCount, 1, drawMaterials.Length);
+        for (int sub = 0; sub < subMeshCount; sub++)
         {
-            if (batchCounts[batch] == 0)
-            {
+            Material subMaterial = drawMaterials[sub];
+            if (subMaterial == null)
                 continue;
-            }
 
-            Graphics.DrawMeshInstanced(
-                mesh,
-                0,
-                material,
-                worldBatches[batch],
-                batchCounts[batch],
-                null,
-                ShadowCastingMode.Off,
-                false,
-                gameObject.layer,
-                camera,
-                LightProbeUsage.Off);
+            for (int batch = 0; batch < worldBatches.Length; batch++)
+            {
+                if (batchCounts[batch] == 0)
+                {
+                    continue;
+                }
+
+                Graphics.DrawMeshInstanced(
+                    drawMesh,
+                    sub,
+                    subMaterial,
+                    worldBatches[batch],
+                    batchCounts[batch],
+                    null,
+                    ShadowCastingMode.Off,
+                    false,
+                    gameObject.layer,
+                    camera,
+                    LightProbeUsage.Off);
+            }
         }
     }
 
@@ -242,10 +267,15 @@ public class TileVegetation : MonoBehaviour
 }
 
 // Resolved runtime data for one VegetationSettings entry. Built once per
-// planet by TerrainStreamer so every tile shares the same mesh and material.
+// planet by TerrainStreamer so every tile shares the same mesh and materials.
+// materials[] is parallel to mesh submeshes; material is materials[0] for
+// single-material callers.
 public class VegetationPrototype
 {
     public Mesh mesh;
     public Material material;
+    public Material[] materials;
+    public Mesh lodMesh;
+    public Material[] lodMaterials;
     public VegetationSettings settings;
 }

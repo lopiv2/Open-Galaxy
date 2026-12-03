@@ -138,6 +138,12 @@ public class VegetationSettings
     public float maxSlope = 30f;
     // Tile-level draw distance from the ship, in metres.
     public float maxDistance = 800f;
+    // Optional LOD: second prefab drawn when the tile is farther than
+    // lodDistance (e.g. decimated trunk + billboard foliage from PlantFactory).
+    // Empty = no LOD, always full mesh. Same folder as prefab.
+    public string lodPrefab;
+    public string lodMaterial;
+    public float lodDistance = 400f;
     // How many random placements to try before giving up on one instance.
     public int placementAttempts = 6;
     // Wind parameters pushed to the material instance at runtime.

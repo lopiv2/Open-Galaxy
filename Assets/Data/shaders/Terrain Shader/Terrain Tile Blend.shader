@@ -69,6 +69,8 @@ Shader "Custom/URP/Terrain Tile Blend"
         _CliffStart ("Cliff Slope Start", Range(0, 1)) = 0.65
         _CliffSoftness ("Cliff Slope Softness", Range(0.001, 1)) = 0.2
         _CliffBlendAmount ("Cliff Map Blend", Range(0, 1)) = 0
+        _CliffWorldSize ("Cliff Texture World Size (m)", Float) = 1000
+        _CliffTiling ("Cliff Texture Repeats", Float) = 10
 
         [Header(Texture Settings)]
         _TextureTiling ("Texture Tiling", Float) = 1
@@ -162,6 +164,8 @@ Shader "Custom/URP/Terrain Tile Blend"
                 half _CliffStart;
                 half _CliffSoftness;
                 half _CliffBlendAmount;
+                half _CliffWorldSize;
+                half _CliffTiling;
 
                 half _TextureTiling;
                 half _Brightness;
@@ -796,11 +800,35 @@ Shader "Custom/URP/Terrain Tile Blend"
 
                 half cliffBlend = cliffPatch * _CliffBlendAmount;
 
+                // Wall projection: planar XZ UVs collapse on vertical faces
+                // (a tall wall covers almost no XZ area), stretching the rock.
+                // Stable dual-axis projection (no tangent flips around rims),
+                // repeated _CliffTiling times so the rock grain reads close up.
+                float3 an = abs(groundNormalWS);
+                float wallW = max(an.x + an.z, 1e-4);
+                float2 uvX = float2(input.positionWS.z, input.positionWS.y);
+                float2 uvZ = float2(input.positionWS.x, input.positionWS.y);
+                float worldSize = max(1.0, _CliffWorldSize);
+                float2 cliffWallUV = (uvX * an.x + uvZ * an.z)
+                    / wallW / worldSize * _CliffTiling;
+                // Rotate wall UVs ~35 deg: rock strata must not run parallel
+                // to elevation contours or they read as topographic bands.
+                float2x2 cliffRot = float2x2(0.8192, -0.5736, 0.5736, 0.8192);
+                cliffWallUV = mul(cliffRot, cliffWallUV);
+                float2 cliffPlanarUV = input.uv * _CliffTiling;
+                float2 cliffUV = lerp(cliffPlanarUV, cliffWallUV, cliffAmount);
+
                 half3 cliffColor = lerp(
-                    SampleSharedCliff(input.uv),
-                    SampleSharedCliffB(input.uv),
+                    SampleSharedCliff(cliffUV),
+                    SampleSharedCliffB(cliffUV),
                     cliffBlend
                 );
+
+                // Break up wall banding with the same close-up grain used on
+                // the ground: an independent world-space sample, so strata
+                // dissolve into rock detail instead of contour stripes.
+                cliffColor *= lerp(1.0h, saturate(detailAlbedo * 2.0h),
+                    detailAmount * 0.75h);
 
                 // The baked foot mask keeps cliff textures on the wall and
                 // lets the coast sand show at the lower edge.

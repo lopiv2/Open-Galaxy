@@ -35,6 +35,14 @@ public class StarSystem
     // Optional base name of the close-up detail texture set. The four maps
     // are expected as <name>_d / _n / _h / _ao in the terrain textures folder.
     public string detailTexture;
+    // Optional per-planet close-up detail tuning. Zero = streamer default
+    // (tiling 0.05, strength 0.6, normal 0.8, height 0.015, AO 0.8, fade 350).
+    public float detailTiling;
+    public float detailStrength;
+    public float detailNormalStrength;
+    public float detailHeightScale;
+    public float detailAOStrength;
+    public float detailFadeDistance;
     // Optional per-planet skybox material name in Resources/Skyboxes.
     // Empty = fallback chain by planetType in GalaxyPlanetEntry.
     public string skybox;
@@ -43,6 +51,9 @@ public class StarSystem
     // Optional per-planet vegetation (trees, bushes, dry shrubs...). Each entry
     // is instantiated per terrain tile around the ship by TerrainStreamer.
     public VegetationSettings[] vegetation;
+    // Optional grass carpet (terrain-detail style billboards). Separate block
+    // from vegetation on purpose: billboard-only, patch scatter, fade shrink.
+    public GrassSettings[] grass;
     // Optional per-planet footstep surfaces (sand, rock, metal...). Each entry
     // maps a ground/overlay texture keyword to an audioclip in
     // Resources/audio/audioclips. First keyword match wins; an entry with an
@@ -144,6 +155,13 @@ public class VegetationSettings
     public string lodPrefab;
     public string lodMaterial;
     public float lodDistance = 400f;
+    // LOD mesh index inside the same prefab when lodPrefab is empty.
+    // These Sequoia FBX contain LOD0..LOD3 as child meshes: 0=full, 2=far.
+    // 0 = disabled (always full mesh).
+    public int lodIndex = 0;
+    // Vertical offset added to the terrain height (m, before scale).
+    // For centered pivots (base at -20), set half height (20) to sit on ground.
+    public float yOffset = 0f;
     // How many random placements to try before giving up on one instance.
     public int placementAttempts = 6;
     // Wind parameters pushed to the material instance at runtime.
@@ -152,6 +170,54 @@ public class VegetationSettings
     public float windFrequency = 0.15f;
     // Per-planet offset so two planets do not share the same shrub layout.
     public int seedOffset = 17;
+    // Grass-carpet mode (terrain-detail style): when patchScale > 0,
+    // placements only stick where a low-frequency noise mask exceeds
+    // patchThreshold (0..1) -> clumps and clearings instead of uniform
+    // scatter. patchScale is features per metre (0.02 = 50 m patches).
+    public float patchScale;
+    public float patchThreshold = 0.5f;
+    // Per-instance color variation (0 = off). Mixes the albedo toward a
+    // dry tint by a world-position hash, like terrain grass healthy/dry.
+    public float colorVariation;
+}
+
+// Dedicated grass carpet (terrain-detail style): camera-cheap billboards
+// scattered by patch noise, shrunk away with distance. Separate from
+// VegetationSettings (trees/bushes) on purpose: no LOD meshes here, the
+// prefab IS the billboard, and far instances fade by shrinking.
+[System.Serializable]
+public class GrassSettings
+{
+    public bool enabled = true;
+    public string label;
+    public string folder = "objects/trees/";
+    public string prefab;
+    public string material;
+    // Instances per 1000 x 1000 m terrain tile (before patch/slope rejects).
+    public int countPerTile = 1500;
+    public float minScale = 0.8f;
+    public float maxScale = 1.6f;
+    // Slopes steeper than this (degrees from up) are skipped. 0 = no filter.
+    public float maxSlope = 45f;
+    // Tile-level draw distance and shrink-fade start (m). Beyond fadeStart
+    // instances shrink to zero at maxDistance instead of popping.
+    public float maxDistance = 150f;
+    public float fadeStart = 90f;
+    // Patch noise mask (features per metre + acceptance threshold).
+    public float patchScale = 0.02f;
+    public float patchThreshold = 0.55f;
+    // Per-instance color variation (0 = off).
+    public float colorVariation = 0.6f;
+    // Vertical offset added to the terrain height (m, before scale).
+    public float yOffset = 0f;
+    // How many random placements to try before giving up on one instance.
+    public int placementAttempts = 2;
+    // Wind parameters pushed to the material instance at runtime.
+    public float windStrength = 0.2f;
+    public float windSpeed = 3.5f;
+    public float windFrequency = 0.7f;
+    // Per-planet offset so two planets do not share the same grass layout.
+    public int seedOffset = 401;
 }
 
 // Per-planet terrain texture overlays. Up to three are applied by

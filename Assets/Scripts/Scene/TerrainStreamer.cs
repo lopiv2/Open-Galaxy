@@ -71,6 +71,9 @@ public class TerrainStreamer : MonoBehaviour
     public float vegetationRadiusInKilometres = 1.5f;
     private VegetationPrototype[] vegetationPrototypes;
     private int vegetationTileRadius;
+    [Tooltip("Per-planet grass carpet entries from StarSystems.json (billboards).")]
+    public GrassSettings[] grassConfig;
+    private GrassPrototype[] grassPrototypes;
 
     [Header("Terrain Overlays")]
     [Tooltip("Per-planet overlay layers from StarSystems.json. Max three slots.")]
@@ -487,6 +490,7 @@ public class TerrainStreamer : MonoBehaviour
         vegetationPrototypes = BuildVegetationPrototypes();
         vegetationTileRadius = Mathf.Max(0,
             Mathf.CeilToInt(vegetationRadiusInKilometres * 1000f / tileSize));
+        grassPrototypes = BuildGrassPrototypes();
 
         outerTileRadiusInKilometres = Mathf.Max(outerTileRadiusInKilometres, tileRadiusInKilometres);
         outerTileRadiusInTiles = Mathf.CeilToInt(
@@ -514,6 +518,7 @@ public class TerrainStreamer : MonoBehaviour
         sharedOuterMaterial.SetFloat("_CliffBlendAmount", 0f);
         sharedOuterMaterial.SetFloat("_CliffStart", cliffSlopeStart);
         sharedOuterMaterial.SetFloat("_CliffSoftness", Mathf.Max(0.001f, cliffSlopeSoftness));
+        sharedOuterMaterial.SetFloat("_CliffWorldSize", Mathf.Max(1f, tileSize));
 
         // Distant ring: no close-up dune detail, but overlays are world-space
         // masks and must stay visible when the ship is flying above the planet.
@@ -525,7 +530,27 @@ public class TerrainStreamer : MonoBehaviour
 
         UpdateLoadedTiles();
 
+        EnsureSceneWind(null);
+
         initialized = true;
+    }
+
+    // Auto WindZone so vegetation wind works out of the box in game and in
+    // the terrain preview. Reuses an existing zone (artist-tuned), otherwise
+    // creates a gentle breeze (windMain 1 = 2x JSON strength). Parent keeps
+    // the preview self-contained so cleanup removes it with the tiles.
+    public void EnsureSceneWind(Transform parent)
+    {
+        if (Object.FindAnyObjectByType<WindZone>(FindObjectsInactive.Exclude) != null)
+            return;
+
+        GameObject go = new GameObject("PlanetWind (auto)");
+        if (parent != null)
+            go.transform.SetParent(parent, false);
+        WindZone zone = go.AddComponent<WindZone>();
+        zone.mode = WindZoneMode.Directional;
+        zone.windMain = 1f;
+        zone.windTurbulence = 0.5f;
     }
 
     private void Update()
@@ -753,6 +778,8 @@ public class TerrainStreamer : MonoBehaviour
         detailAlbedo = LoadDetailMap(folder + baseName + "_d", "albedo");
         detailNormal = LoadDetailMap(folder + baseName + "_n", "normal");
         detailHeight = LoadDetailMap(folder + baseName + "_h", "height");
+        if (detailHeight == null)
+            detailHeight = LoadDetailMap(folder + baseName + "_dis", "height");
         detailOcclusion = LoadDetailMap(folder + baseName + "_ao", "occlusion");
 
         if (detailAlbedo == null)
@@ -2084,6 +2111,7 @@ public class TerrainStreamer : MonoBehaviour
         }
 
         RefreshVegetationForLoadedTiles();
+        RefreshGrassForLoadedTiles();
     }
 
     private VegetationPrototype[] BuildVegetationPrototypes()
@@ -2187,6 +2215,8 @@ public class TerrainStreamer : MonoBehaviour
                     runtimeMaterials[m] = runtimeMaterials[0];
 
             // Optional LOD mesh (decimated PlantFactory LOD1). Same folder.
+            // Or same-file LOD: these Sequoia FBX contain LOD0..LOD3 as child
+            // meshes, so lodIndex picks one (2 = far, ~300 tris) without extra file.
             Mesh lodMesh = null;
             Material[] lodMaterials = null;
             if (string.IsNullOrEmpty(settings.lodPrefab) == false)
@@ -2215,6 +2245,31 @@ public class TerrainStreamer : MonoBehaviour
                             if (lodOverride != null) { lodSingle = lodOverride; lodSources = null; }
                         }
                         lodMaterials = BuildRuntimeMaterials(lodMesh, lodSources, lodSingle, settings);
+                    }
+                }
+            }
+            else if (settings.lodIndex > 0 && settings.lodDistance > 0f)
+            {
+                MeshFilter[] allFilters = prefab.GetComponentsInChildren<MeshFilter>(true);
+                MeshRenderer[] allRenderers = prefab.GetComponentsInChildren<MeshRenderer>(true);
+                if (allFilters != null && allFilters.Length > 1)
+                {
+                    int li = Mathf.Clamp(settings.lodIndex, 1, allFilters.Length - 1);
+                    MeshFilter lf = allFilters[li];
+                    if (lf != null && lf.sharedMesh != null && lf.sharedMesh != filter.sharedMesh)
+                    {
+                        MeshRenderer lr = null;
+                        if (allRenderers != null)
+                        {
+                            foreach (MeshRenderer cand in allRenderers)
+                                if (cand != null && cand.gameObject == lf.gameObject) { lr = cand; break; }
+                            if (lr == null && allRenderers.Length > li) lr = allRenderers[li];
+                        }
+                        Material lodSingle = lr != null ? lr.sharedMaterial : null;
+                        Material[] lodSources = lr != null ? lr.sharedMaterials : null;
+                        lodMaterials = BuildRuntimeMaterials(lf.sharedMesh, lodSources, lodSingle, settings);
+                        if (lodMaterials != null) lodMesh = lf.sharedMesh;
+                        else Debug.LogWarning($"TerrainStreamer: vegetation LOD index {li} of '{settings.prefab}' has no material.");
                     }
                 }
             }
@@ -2258,6 +2313,9 @@ public class TerrainStreamer : MonoBehaviour
                 runtimeMaterial.SetFloat("_WindFrequency", settings.windFrequency);
             if (runtimeMaterial.HasProperty("_WindHeight"))
                 runtimeMaterial.SetFloat("_WindHeight", windHeight);
+
+            if (runtimeMaterial.HasProperty("_VariationAmount"))
+                runtimeMaterial.SetFloat("_VariationAmount", settings.colorVariation);
 
             runtimeMaterials[m] = runtimeMaterial;
         }
@@ -2303,6 +2361,120 @@ public class TerrainStreamer : MonoBehaviour
             for (int i = 0; i < vegetationPrototypes.Length; i++)
             {
                 TileVegetation.Attach(tile, loaded.Key, tileSize, terrainGenerator, vegetationPrototypes[i], ship);
+            }
+        }
+    }
+
+    private GrassPrototype[] BuildGrassPrototypes()
+    {
+        if (grassConfig == null || grassConfig.Length == 0)
+        {
+            return null;
+        }
+
+        List<GrassPrototype> prototypes = new List<GrassPrototype>();
+
+        foreach (GrassSettings settings in grassConfig)
+        {
+            if (settings == null || settings.enabled == false || string.IsNullOrEmpty(settings.prefab))
+            {
+                continue;
+            }
+
+            string folder = string.IsNullOrEmpty(settings.folder) ? "objects/trees/" : settings.folder;
+            GameObject prefab = Resources.Load<GameObject>(folder + settings.prefab);
+
+            if (prefab == null)
+            {
+                Debug.LogWarning($"TerrainStreamer: grass prefab not found at Resources/{folder}{settings.prefab}");
+                continue;
+            }
+
+            MeshFilter filter = prefab.GetComponentInChildren<MeshFilter>(true);
+            MeshRenderer renderer = prefab.GetComponentInChildren<MeshRenderer>(true);
+
+            if (filter == null || filter.sharedMesh == null)
+            {
+                Debug.LogWarning($"TerrainStreamer: grass '{settings.prefab}' has no mesh.");
+                continue;
+            }
+
+            Material source = renderer != null ? renderer.sharedMaterial : null;
+
+            if (string.IsNullOrEmpty(settings.material) == false)
+            {
+                Material overrideMaterial = Resources.Load<Material>(folder + settings.material);
+                if (overrideMaterial != null)
+                {
+                    source = overrideMaterial;
+                }
+                else
+                {
+                    Debug.LogWarning($"TerrainStreamer: grass material not found at Resources/{folder}{settings.material}");
+                }
+            }
+
+            if (source == null)
+            {
+                Debug.LogWarning($"TerrainStreamer: grass '{settings.prefab}' has no material.");
+                continue;
+            }
+
+            Material runtimeMaterial = new Material(source);
+            runtimeMaterial.enableInstancing = true;
+
+            float windHeight = Mathf.Max(0.001f, filter.sharedMesh.bounds.size.y);
+            if (runtimeMaterial.HasProperty("_WindStrength"))
+                runtimeMaterial.SetFloat("_WindStrength", settings.windStrength);
+            if (runtimeMaterial.HasProperty("_WindSpeed"))
+                runtimeMaterial.SetFloat("_WindSpeed", settings.windSpeed);
+            if (runtimeMaterial.HasProperty("_WindFrequency"))
+                runtimeMaterial.SetFloat("_WindFrequency", settings.windFrequency);
+            if (runtimeMaterial.HasProperty("_WindHeight"))
+                runtimeMaterial.SetFloat("_WindHeight", windHeight);
+            if (runtimeMaterial.HasProperty("_VariationAmount"))
+                runtimeMaterial.SetFloat("_VariationAmount", settings.colorVariation);
+
+            prototypes.Add(new GrassPrototype
+            {
+                mesh = filter.sharedMesh,
+                material = runtimeMaterial,
+                settings = settings
+            });
+        }
+
+        return prototypes.ToArray();
+    }
+
+    private void RefreshGrassForLoadedTiles()
+    {
+        if (grassPrototypes == null || grassPrototypes.Length == 0)
+        {
+            return;
+        }
+
+        foreach (KeyValuePair<Vector2Int, GameObject> loaded in loadedTiles)
+        {
+            GameObject tile = loaded.Value;
+            if (tile == null)
+            {
+                continue;
+            }
+
+            if (tile.GetComponents<TileGrass>().Length >= grassPrototypes.Length)
+            {
+                continue;
+            }
+
+            Vector2Int delta = loaded.Key - currentShipTile;
+            if (Mathf.Abs(delta.x) > vegetationTileRadius || Mathf.Abs(delta.y) > vegetationTileRadius)
+            {
+                continue;
+            }
+
+            for (int i = 0; i < grassPrototypes.Length; i++)
+            {
+                TileGrass.Attach(tile, loaded.Key, tileSize, terrainGenerator, grassPrototypes[i], ship);
             }
         }
     }
@@ -2406,6 +2578,7 @@ public class TerrainStreamer : MonoBehaviour
     {
         material.SetFloat("_CliffStart", cliffSlopeStart);
         material.SetFloat("_CliffSoftness", Mathf.Max(0.001f, cliffSlopeSoftness));
+        material.SetFloat("_CliffWorldSize", Mathf.Max(1f, tileSize));
 
         if (cliffTextures == null || cliffTextures.Length == 0)
             return;

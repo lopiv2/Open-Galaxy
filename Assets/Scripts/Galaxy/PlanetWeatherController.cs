@@ -53,6 +53,7 @@ public class PlanetWeatherController : MonoBehaviour
     private Vector3 windDir = Vector3.right;
     private float gustPhase;
     private float gustValue = 1f;
+    private WindZone windZone;
 
     // Timed rotation while on the planet.
     private WeatherOption[] rotationPool;
@@ -74,6 +75,7 @@ public class PlanetWeatherController : MonoBehaviour
         ClearFX();
         BuildFX();
         ApplyPostFX();
+        SyncWindZone(false);
     }
 
     void Awake()
@@ -158,6 +160,7 @@ public class PlanetWeatherController : MonoBehaviour
         BuildFX();
         fogInit = false;
         ApplyPostFX();
+        SyncWindZone(false);
         rotationTimer = 0f;
 
         HudFunctions.AddToMissionLog(WeatherChangeMessage(settings.type, rotationPlanet));
@@ -670,6 +673,7 @@ public class PlanetWeatherController : MonoBehaviour
         }
 
         ApplySandstormFrame(Time.time);
+        SyncWindZone(true);
     }
 
     // Runs every frame AFTER the cloud deck (Update) so the storm wins.
@@ -727,9 +731,57 @@ public class PlanetWeatherController : MonoBehaviour
         }
     }
 
-    public static PlanetWeatherController Ensure(Scene sceneRef)
+    // Drives the scene WindZone from the active weather so vegetation
+    // (TileVegetation reads the zone), particles and audio share one wind.
+    // Clear/Sunny = breeze, rain/snow = moderate, sandstorm = violent gusts.
+    // Reuses the auto "PlanetWind" zone from TerrainStreamer when present.
+    private void SyncWindZone(bool useGust)
     {
-        if (Instance != null) return Instance;
+        if (settings == null)
+            return;
+
+        if (windZone == null)
+        {
+            windZone = Object.FindAnyObjectByType<WindZone>(FindObjectsInactive.Exclude);
+            if (windZone == null)
+            {
+                GameObject go = new GameObject("PlanetWind (auto)");
+                if (scene != null && scene.transform != null)
+                    go.transform.SetParent(scene.transform, false);
+                windZone = go.AddComponent<WindZone>();
+                windZone.mode = WindZoneMode.Directional;
+            }
+        }
+
+        float I = EffectiveIntensity();
+        float main = 0.5f;
+        float turb = 0.2f;
+
+        switch (settings.type)
+        {
+            case WeatherType.Sunny: main = 0.4f; turb = 0.15f; break;
+            case WeatherType.Cloudy: main = 1.0f; turb = 0.4f; break;
+            case WeatherType.Rain: main = 1.8f; turb = 0.6f; break;
+            case WeatherType.Snow: main = 1.0f; turb = 0.3f; break;
+            case WeatherType.Sandstorm:
+                main = 2.0f + 3.0f * I;
+                turb = 0.6f + 0.6f * I;
+                if (useGust)
+                {
+                    main *= gustValue;
+                    turb *= gustValue;
+                }
+                break;
+        }
+
+        windZone.windMain = main;
+        windZone.windTurbulence = turb;
+        if (windDir.sqrMagnitude > 0.001f)
+            windZone.transform.rotation = Quaternion.LookRotation(windDir.normalized);
+    }
+
+    public static PlanetWeatherController Ensure(Scene sceneRef)
+    {        if (Instance != null) return Instance;
         GameObject go = new GameObject("PlanetWeatherController");
         if (sceneRef != null && sceneRef.transform != null)
             go.transform.SetParent(sceneRef.transform, false);

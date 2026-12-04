@@ -534,6 +534,15 @@ public class GalaxyPlanetEntry : MonoBehaviour
         // Optional close-up detail set (<name>_d/_n/_h/_ao) from JSON.
         streamer.detailTextureType = system != null
             ? system.detailTexture : null;
+        if (system != null)
+        {
+            if (system.detailTiling > 0f) streamer.detailTiling = system.detailTiling;
+            if (system.detailStrength > 0f) streamer.detailStrength = system.detailStrength;
+            if (system.detailNormalStrength > 0f) streamer.detailNormalStrength = system.detailNormalStrength;
+            if (system.detailHeightScale > 0f) streamer.detailHeightScale = system.detailHeightScale;
+            if (system.detailAOStrength > 0f) streamer.detailAOStrength = system.detailAOStrength;
+            if (system.detailFadeDistance > 0f) streamer.detailFadeDistance = system.detailFadeDistance;
+        }
 
         // Per-planet overlays (cliff-foot sand, paths, city patches...).
         // Missing block leaves the terrain exactly as before.
@@ -550,6 +559,7 @@ public class GalaxyPlanetEntry : MonoBehaviour
         // Per-planet vegetation (trees, bushes, dry shrubs...). Missing block
         // means the planet has no instanced vegetation at all.
         streamer.vegetationConfig = system != null ? system.vegetation : null;
+        streamer.grassConfig = system != null ? system.grass : null;
     }
 
     private void UpdateOnPlanet()

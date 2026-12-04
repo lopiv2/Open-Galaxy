@@ -50,6 +50,12 @@ public class PlanetTerrainPreviewWindow : EditorWindow
     [SerializeField] private int draftSeed = 1138;
     [SerializeField] private string draftTerrainTexture = "";
     [SerializeField] private string draftDetailTexture = "";
+    [SerializeField] private float draftDetailTiling;
+    [SerializeField] private float draftDetailStrength;
+    [SerializeField] private float draftDetailNormalStrength;
+    [SerializeField] private float draftDetailHeightScale;
+    [SerializeField] private float draftDetailAOStrength;
+    [SerializeField] private float draftDetailFadeDistance;
     [SerializeField] private string draftSkybox = "";
     [SerializeField] private string draftWeatherType = "clear";
     [SerializeField] private float draftWeatherIntensity = 0.5f;
@@ -67,6 +73,7 @@ public class PlanetTerrainPreviewWindow : EditorWindow
     [SerializeField] private CliffSettings draftCliffs = new CliffSettings();
     [SerializeField] private TerrainOverlay[] draftOverlays = new TerrainOverlay[0];
     [SerializeField] private VegetationSettings[] draftVegetation = new VegetationSettings[0];
+    [SerializeField] private GrassSettings[] draftGrass = new GrassSettings[0];
 
     // Identity block (StarSystems.json header fields). Planets already exist;
     // this window edits them in place, it never creates new entries.
@@ -135,6 +142,8 @@ public class PlanetTerrainPreviewWindow : EditorWindow
     [SerializeField] private bool cliffsFoldout;
     [SerializeField] private bool overlaysFoldout = true;
     [SerializeField] private bool vegetationFoldout = true;
+    [SerializeField] private bool grassFoldout = true;
+    [SerializeField] private bool[] grassFoldouts = new bool[8];
     [SerializeField] private bool[] vegetationFoldouts = new bool[8];
     [SerializeField] private bool[] overlayFoldouts = new bool[3];
     [SerializeField] private bool[] overlayAdvancedFoldouts = new bool[3];
@@ -450,6 +459,7 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             DrawCliffConfig();
             DrawOverlayConfig();
             DrawVegetationConfig();
+            DrawGrassConfig();
             DrawPoiConfig();
             DrawMapLink();
             EditorGUI.EndDisabledGroup();
@@ -630,6 +640,12 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             draftDetailTexture = picked == null ? "" : OverlayBaseNameFromTexture(picked);
 
         draftDetailTexture = EditorGUILayout.TextField("Textura detalle (JSON)", draftDetailTexture ?? "");
+        draftDetailTiling = EditorGUILayout.FloatField("Detalle tiling (0 = 0.05)", draftDetailTiling);
+        draftDetailStrength = EditorGUILayout.FloatField("Detalle fuerza (0 = 0.6)", draftDetailStrength);
+        draftDetailNormalStrength = EditorGUILayout.FloatField("Detalle normal (0 = 0.8)", draftDetailNormalStrength);
+        draftDetailHeightScale = EditorGUILayout.FloatField("Detalle altura (0 = 0.015)", draftDetailHeightScale);
+        draftDetailAOStrength = EditorGUILayout.FloatField("Detalle AO (0 = 0.8)", draftDetailAOStrength);
+        draftDetailFadeDistance = EditorGUILayout.FloatField("Detalle fade m (0 = 350)", draftDetailFadeDistance);
     }
 
     private void DrawSkyboxField()
@@ -1343,6 +1359,8 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             entry.lodPrefab = DrawPrefabPicker("LOD prefab (opcional)", entry.lodPrefab, vegetationPrefabOptions);
             entry.lodMaterial = DrawPrefabPicker("LOD material (opcional)", entry.lodMaterial, vegetationMaterialOptions);
             entry.lodDistance = Mathf.Max(0f, EditorGUILayout.FloatField("Distancia LOD (m, 0 = sin LOD)", entry.lodDistance));
+            entry.lodIndex = Mathf.Max(0, EditorGUILayout.IntField("LOD index mismo FBX (0 = off, 2 = far)", entry.lodIndex));
+            entry.yOffset = EditorGUILayout.FloatField("Offset vertical Y (m)", entry.yOffset);
             entry.placementAttempts = Mathf.Max(1, EditorGUILayout.IntField("Intentos de colocación", entry.placementAttempts));
             entry.seedOffset = EditorGUILayout.IntField("Seed offset", entry.seedOffset);
 
@@ -1350,6 +1368,10 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             entry.windStrength = EditorGUILayout.FloatField("Fuerza del viento", entry.windStrength);
             entry.windSpeed = EditorGUILayout.FloatField("Velocidad del viento", entry.windSpeed);
             entry.windFrequency = EditorGUILayout.FloatField("Frecuencia del viento", entry.windFrequency);
+            EditorGUILayout.Space(2f);
+            entry.patchScale = Mathf.Max(0f, EditorGUILayout.FloatField("Manchas escala/m (0 = uniforme)", entry.patchScale));
+            entry.patchThreshold = EditorGUILayout.Slider("Manchas umbral", entry.patchThreshold, 0f, 1f);
+            entry.colorVariation = EditorGUILayout.Slider("Variación color", entry.colorVariation, 0f, 1f);
             EditorGUI.indentLevel--;
         }
 
@@ -1395,6 +1417,107 @@ public class PlanetTerrainPreviewWindow : EditorWindow
         draftVegetation[draftVegetation.Length - 1] = entry;
         EnsureFoldouts(ref vegetationFoldouts, draftVegetation.Length + 1);
         vegetationFoldouts[draftVegetation.Length - 1] = true;
+    }
+
+    private void DrawGrassConfig()
+    {
+        grassFoldout = EditorGUILayout.Foldout(
+            grassFoldout, "Césped: alfombra de billboards (StarSystems.json grass)", true,
+            EditorStyles.foldoutHeader);
+        if (!grassFoldout)
+            return;
+
+        if (draftGrass == null)
+            draftGrass = new GrassSettings[0];
+
+        EnsureFoldouts(ref grassFoldouts, draftGrass.Length + 1);
+
+        for (int i = 0; i < draftGrass.Length; i++)
+        {
+            GrassSettings entry = draftGrass[i];
+            if (entry == null)
+                continue;
+
+            string label = string.IsNullOrWhiteSpace(entry.label)
+                ? "Hierba " + (i + 1) + (string.IsNullOrEmpty(entry.prefab) ? " (sin prefab)" : ": " + entry.prefab)
+                : "Hierba " + (i + 1) + ": " + entry.label;
+
+            EditorGUILayout.BeginHorizontal();
+            grassFoldouts[i] = EditorGUILayout.Foldout(grassFoldouts[i], label, true);
+            if (GUILayout.Button("Quitar", GUILayout.Width(60f)))
+            {
+                draftGrass = RemoveAt(draftGrass, i);
+                ShiftFoldouts(grassFoldouts, i);
+                EditorGUILayout.EndHorizontal();
+                break;
+            }
+            EditorGUILayout.EndHorizontal();
+
+            if (!grassFoldouts[i])
+                continue;
+
+            EditorGUI.indentLevel++;
+            entry.enabled = EditorGUILayout.Toggle("Enabled", entry.enabled);
+            entry.label = EditorGUILayout.TextField("Label", entry.label ?? "");
+            entry.folder = EditorGUILayout.TextField(
+                "Carpeta", string.IsNullOrEmpty(entry.folder) ? "objects/trees/" : entry.folder);
+            entry.folder = (entry.folder ?? "").Trim().Replace('\\', '/');
+            if (!entry.folder.EndsWith("/", StringComparison.Ordinal))
+                entry.folder += "/";
+            entry.prefab = DrawPrefabPicker("Prefab (billboard)", entry.prefab, vegetationPrefabOptions);
+            entry.material = DrawPrefabPicker("Material", entry.material, vegetationMaterialOptions);
+            entry.countPerTile = Mathf.Max(0, EditorGUILayout.IntField("Instancias por tile", entry.countPerTile));
+            entry.minScale = Mathf.Max(0.01f, EditorGUILayout.FloatField("Escala mínima", entry.minScale));
+            entry.maxScale = Mathf.Max(entry.minScale, EditorGUILayout.FloatField("Escala máxima", entry.maxScale));
+            entry.maxSlope = Mathf.Max(0f, EditorGUILayout.FloatField("Pendiente máx. (0 = todas)", entry.maxSlope));
+            entry.maxDistance = Mathf.Max(0f, EditorGUILayout.FloatField("Distancia máx. (m)", entry.maxDistance));
+            entry.fadeStart = Mathf.Max(0f, EditorGUILayout.FloatField("Fundido desde (m)", entry.fadeStart));
+            entry.placementAttempts = Mathf.Max(1, EditorGUILayout.IntField("Intentos de colocación", entry.placementAttempts));
+            entry.patchScale = Mathf.Max(0f, EditorGUILayout.FloatField("Manchas escala/m (0 = uniforme)", entry.patchScale));
+            entry.patchThreshold = EditorGUILayout.Slider("Manchas umbral", entry.patchThreshold, 0f, 1f);
+            entry.colorVariation = EditorGUILayout.Slider("Variación color", entry.colorVariation, 0f, 1f);
+            entry.yOffset = EditorGUILayout.FloatField("Offset vertical Y (m)", entry.yOffset);
+            entry.seedOffset = EditorGUILayout.IntField("Seed offset", entry.seedOffset);
+            EditorGUILayout.Space(2f);
+            entry.windStrength = EditorGUILayout.FloatField("Fuerza del viento", entry.windStrength);
+            entry.windSpeed = EditorGUILayout.FloatField("Velocidad del viento", entry.windSpeed);
+            entry.windFrequency = EditorGUILayout.FloatField("Frecuencia del viento", entry.windFrequency);
+            EditorGUI.indentLevel--;
+        }
+
+        EditorGUILayout.BeginHorizontal();
+        if (GUILayout.Button("Añadir hierba"))
+        {
+            AddGrassEntry(new GrassSettings
+            {
+                label = "Nueva hierba",
+                folder = "objects/trees/",
+                prefab = vegetationPrefabOptions != null && vegetationPrefabOptions.Length > 0
+                    ? vegetationPrefabOptions[0]
+                    : ""
+            });
+        }
+        EditorGUILayout.EndHorizontal();
+    }
+
+    private void AddGrassEntry(GrassSettings entry)
+    {
+        if (draftGrass == null)
+            draftGrass = new GrassSettings[0];
+
+        if (entry.seedOffset == 0)
+            entry.seedOffset = 401 + draftGrass.Length * 32;
+
+        entry.patchScale = 0.02f;
+        entry.patchThreshold = 0.55f;
+        entry.colorVariation = 0.6f;
+        entry.maxDistance = 150f;
+        entry.fadeStart = 90f;
+
+        Array.Resize(ref draftGrass, draftGrass.Length + 1);
+        draftGrass[draftGrass.Length - 1] = entry;
+        EnsureFoldouts(ref grassFoldouts, draftGrass.Length + 1);
+        grassFoldouts[draftGrass.Length - 1] = true;
     }
 
     private void DrawPoiConfig()
@@ -2452,6 +2575,7 @@ public class PlanetTerrainPreviewWindow : EditorWindow
         ConfigureStreamer(streamer, system);
         // Unsave POI edits feed "poiPath" road overlays in the preview too.
         streamer.poiOverride = draftHasLocation ? draftLocation : null;
+        streamer.EnsureSceneWind(previewRoot.transform);
 
         Material baseMaterial = Invoke<Material>(streamer, "LoadBaseMaterial", "objects/terrain/material/terrain");
         if (baseMaterial == null)
@@ -2553,6 +2677,24 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             }
         }
 
+        // Build the same grass prototypes used at runtime.
+        GrassPrototype[] grassPrototypes = null;
+        if (showVegetation && streamer.grassConfig != null
+            && streamer.grassConfig.Length > 0)
+        {
+            grassPrototypes = Invoke<GrassPrototype[]>(
+                streamer, "BuildGrassPrototypes");
+
+            if (grassPrototypes != null)
+            {
+                foreach (GrassPrototype prototype in grassPrototypes)
+                {
+                    if (prototype != null && prototype.material != null
+                        && !generatedMaterials.Contains(prototype.material))
+                        generatedMaterials.Add(prototype.material);
+                }
+            }
+        }
         // Distance culling needs a viewer. In the editor there is no ship, so
         // place a dummy one over the centre tile being previewed.
         GameObject viewer = new GameObject("PreviewVegetationViewer");
@@ -2618,6 +2760,16 @@ public class PlanetTerrainPreviewWindow : EditorWindow
                     }
                 }
 
+                if (grassPrototypes != null)
+                {
+                    foreach (GrassPrototype prototype in grassPrototypes)
+                    {
+                        TileGrass.Attach(
+                            tile, coordinate, PreviewTileSize,
+                            generator, prototype, previewVegetationViewer);
+                    }
+                }
+
                 generatedTiles++;
             }
         }
@@ -2634,6 +2786,7 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             "Generadas " + generatedTiles + " tiles de " + system.Planet
             + " con " + verticesPerSide + " vértices/lado. " + DescribeOverlays(streamer)
             + " " + DescribeVegetation(vegetationPrototypes, generatedTiles)
+            + " " + DescribeGrass(grassPrototypes, generatedTiles)
             + " " + DescribePoiContent(),
             MessageType.Info);
     }
@@ -3184,8 +3337,15 @@ public class PlanetTerrainPreviewWindow : EditorWindow
         }
 
         streamer.detailTextureType = system.detailTexture;
+        if (system.detailTiling > 0f) streamer.detailTiling = system.detailTiling;
+        if (system.detailStrength > 0f) streamer.detailStrength = system.detailStrength;
+        if (system.detailNormalStrength > 0f) streamer.detailNormalStrength = system.detailNormalStrength;
+        if (system.detailHeightScale > 0f) streamer.detailHeightScale = system.detailHeightScale;
+        if (system.detailAOStrength > 0f) streamer.detailAOStrength = system.detailAOStrength;
+        if (system.detailFadeDistance > 0f) streamer.detailFadeDistance = system.detailFadeDistance;
         streamer.overlayConfig = system.overlays;
         streamer.vegetationConfig = system.vegetation;
+        streamer.grassConfig = system.grass;
         streamer.vegetationRadiusInKilometres = 8f;
     }
 
@@ -3604,6 +3764,21 @@ public class PlanetTerrainPreviewWindow : EditorWindow
         return "Vegetación: " + prototypes.Length + " tipo(s), ~" + instances + " instancias.";
     }
 
+    private static string DescribeGrass(GrassPrototype[] prototypes, int tiles)
+    {
+        if (prototypes == null || prototypes.Length == 0)
+            return "Hierba: 0.";
+
+        int instances = 0;
+        foreach (GrassPrototype prototype in prototypes)
+        {
+            if (prototype != null && prototype.settings != null)
+                instances += Mathf.Max(0, prototype.settings.countPerTile) * tiles;
+        }
+
+        return "Hierba: " + prototypes.Length + " tipo(s), ~" + instances + " matas.";
+    }
+
     private void CleanupPreview()
     {
         if (previewRoot != null)
@@ -3656,6 +3831,12 @@ public class PlanetTerrainPreviewWindow : EditorWindow
     private class VegetationArray
     {
         public VegetationSettings[] items;
+    }
+
+    [Serializable]
+    private class GrassArray
+    {
+        public GrassSettings[] items;
     }
 
     private void SyncDraftIfNeeded(bool force = false)
@@ -3731,6 +3912,7 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             draftCliffs = new CliffSettings();
             draftOverlays = new TerrainOverlay[0];
             draftVegetation = new VegetationSettings[0];
+            draftGrass = new GrassSettings[0];
         }
         else
         {
@@ -3738,6 +3920,12 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             draftSeed = system.seed;
             draftTerrainTexture = system.terrainTexture ?? "";
             draftDetailTexture = system.detailTexture ?? "";
+            draftDetailTiling = system.detailTiling;
+            draftDetailStrength = system.detailStrength;
+            draftDetailNormalStrength = system.detailNormalStrength;
+            draftDetailHeightScale = system.detailHeightScale;
+            draftDetailAOStrength = system.detailAOStrength;
+            draftDetailFadeDistance = system.detailFadeDistance;
             draftSkybox = system.skybox ?? "";
             draftWeatherType = string.IsNullOrEmpty(system.weatherType) ? "clear" : system.weatherType;
             draftWeatherIntensity = system.weatherIntensity > 0f ? system.weatherIntensity : 0.5f;
@@ -3793,6 +3981,7 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             draftCliffs = draftHasCliffs ? CloneCliffs(system.cliffs) : new CliffSettings();
             draftOverlays = CloneOverlays(system.overlays);
             draftVegetation = CloneVegetation(system.vegetation);
+            draftGrass = CloneGrass(system.grass);
         }
 
         if (overlayFoldouts == null || overlayFoldouts.Length < 3)
@@ -3869,6 +4058,12 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             planetDistance = draftPlanetDistance,
             terrainTexture = draftTerrainTexture,
             detailTexture = draftDetailTexture,
+            detailTiling = draftDetailTiling,
+            detailStrength = draftDetailStrength,
+            detailNormalStrength = draftDetailNormalStrength,
+            detailHeightScale = draftDetailHeightScale,
+            detailAOStrength = draftDetailAOStrength,
+            detailFadeDistance = draftDetailFadeDistance,
             skybox = draftSkybox,
             weatherType = draftWeatherType,
             weatherIntensity = draftWeatherIntensity,
@@ -3910,7 +4105,8 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             landingDust = draftHasLandingDust ? CloneLandingDust(draftLandingDust) : null,
             cliffs = draftHasCliffs ? CloneCliffs(draftCliffs) : null,
             overlays = CloneOverlays(draftOverlays),
-            vegetation = CloneVegetation(draftVegetation)
+            vegetation = CloneVegetation(draftVegetation),
+            grass = CloneGrass(draftGrass)
         };
     }
 
@@ -3945,6 +4141,19 @@ public class PlanetTerrainPreviewWindow : EditorWindow
         return wrapper != null && wrapper.items != null
             ? wrapper.items
             : new VegetationSettings[0];
+    }
+
+    private static GrassSettings[] CloneGrass(GrassSettings[] source)
+    {
+        if (source == null)
+            return new GrassSettings[0];
+
+        GrassArray wrapper = JsonUtility.FromJson<GrassArray>(
+            JsonUtility.ToJson(new GrassArray { items = source }));
+
+        return wrapper != null && wrapper.items != null
+            ? wrapper.items
+            : new GrassSettings[0];
     }
 
     private static WeatherOption[] CloneWeatherOptions(WeatherOption[] source)
@@ -4126,6 +4335,24 @@ public class PlanetTerrainPreviewWindow : EditorWindow
 
             planetObject = ReplaceJsonField(planetObject, "detailTexture",
                 JsonString(draftDetailTexture),
+                GetFieldIndent(planetObject, "detailTexture", nl), nl);
+            planetObject = ReplaceJsonField(planetObject, "detailTiling",
+                Num(draftDetailTiling),
+                GetFieldIndent(planetObject, "detailTexture", nl), nl);
+            planetObject = ReplaceJsonField(planetObject, "detailStrength",
+                Num(draftDetailStrength),
+                GetFieldIndent(planetObject, "detailTexture", nl), nl);
+            planetObject = ReplaceJsonField(planetObject, "detailNormalStrength",
+                Num(draftDetailNormalStrength),
+                GetFieldIndent(planetObject, "detailTexture", nl), nl);
+            planetObject = ReplaceJsonField(planetObject, "detailHeightScale",
+                Num(draftDetailHeightScale),
+                GetFieldIndent(planetObject, "detailTexture", nl), nl);
+            planetObject = ReplaceJsonField(planetObject, "detailAOStrength",
+                Num(draftDetailAOStrength),
+                GetFieldIndent(planetObject, "detailTexture", nl), nl);
+            planetObject = ReplaceJsonField(planetObject, "detailFadeDistance",
+                Num(draftDetailFadeDistance),
                 GetFieldIndent(planetObject, "detailTexture", nl), nl);
 
             planetObject = ReplaceJsonField(planetObject, "skybox",
@@ -4318,6 +4545,12 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             string vegetationIndent = GetFieldIndent(planetObject, "vegetation", nl);
             planetObject = ReplaceJsonField(planetObject, "vegetation",
                 SerializeVegetation(draftVegetation, vegetationIndent, nl), vegetationIndent, nl);
+
+            string grassIndent = GetFieldIndent(planetObject, "grass", nl);
+            if (grassIndent == null)
+                grassIndent = vegetationIndent;
+            planetObject = ReplaceJsonField(planetObject, "grass",
+                SerializeGrass(draftGrass, grassIndent, nl), grassIndent, nl);
 
             string updated = json.Substring(0, objectStart)
                 + planetObject
@@ -5318,6 +5551,62 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             AppendField(builder, fieldIndent, "lodPrefab", JsonString(entry.lodPrefab), true, nl);
             AppendField(builder, fieldIndent, "lodMaterial", JsonString(entry.lodMaterial), true, nl);
             AppendField(builder, fieldIndent, "lodDistance", Num(entry.lodDistance), true, nl);
+            AppendField(builder, fieldIndent, "lodIndex", entry.lodIndex.ToString(CultureInfo.InvariantCulture), true, nl);
+            AppendField(builder, fieldIndent, "yOffset", Num(entry.yOffset), true, nl);
+            AppendField(builder, fieldIndent, "placementAttempts",
+                entry.placementAttempts.ToString(CultureInfo.InvariantCulture), true, nl);
+            AppendField(builder, fieldIndent, "windStrength", Num(entry.windStrength), true, nl);
+            AppendField(builder, fieldIndent, "windSpeed", Num(entry.windSpeed), true, nl);
+            AppendField(builder, fieldIndent, "windFrequency", Num(entry.windFrequency), true, nl);
+            AppendField(builder, fieldIndent, "patchScale", Num(entry.patchScale), true, nl);
+            AppendField(builder, fieldIndent, "patchThreshold", Num(entry.patchThreshold), true, nl);
+            AppendField(builder, fieldIndent, "colorVariation", Num(entry.colorVariation), true, nl);
+            AppendField(builder, fieldIndent, "seedOffset",
+                entry.seedOffset.ToString(CultureInfo.InvariantCulture), false, nl);
+            builder.Append(itemIndent).Append('}');
+            if (i < entries.Length - 1)
+                builder.Append(',');
+            builder.Append(nl);
+        }
+
+        builder.Append(indent).Append(']');
+        return builder.ToString();
+    }
+
+    private static string SerializeGrass(GrassSettings[] entries, string indent, string nl)
+    {
+        if (entries == null || entries.Length == 0)
+            return "[]";
+
+        StringBuilder builder = new StringBuilder();
+        string itemIndent = indent + "  ";
+        string fieldIndent = itemIndent + "  ";
+
+        builder.Append('[').Append(nl);
+
+        for (int i = 0; i < entries.Length; i++)
+        {
+            GrassSettings entry = entries[i];
+            if (entry == null)
+                continue;
+
+            builder.Append(itemIndent).Append('{').Append(nl);
+            AppendField(builder, fieldIndent, "enabled", Bool(entry.enabled), true, nl);
+            AppendField(builder, fieldIndent, "label", JsonString(entry.label), true, nl);
+            AppendField(builder, fieldIndent, "folder", JsonString(entry.folder), true, nl);
+            AppendField(builder, fieldIndent, "prefab", JsonString(entry.prefab), true, nl);
+            AppendField(builder, fieldIndent, "material", JsonString(entry.material), true, nl);
+            AppendField(builder, fieldIndent, "countPerTile",
+                entry.countPerTile.ToString(CultureInfo.InvariantCulture), true, nl);
+            AppendField(builder, fieldIndent, "minScale", Num(entry.minScale), true, nl);
+            AppendField(builder, fieldIndent, "maxScale", Num(entry.maxScale), true, nl);
+            AppendField(builder, fieldIndent, "maxSlope", Num(entry.maxSlope), true, nl);
+            AppendField(builder, fieldIndent, "maxDistance", Num(entry.maxDistance), true, nl);
+            AppendField(builder, fieldIndent, "fadeStart", Num(entry.fadeStart), true, nl);
+            AppendField(builder, fieldIndent, "patchScale", Num(entry.patchScale), true, nl);
+            AppendField(builder, fieldIndent, "patchThreshold", Num(entry.patchThreshold), true, nl);
+            AppendField(builder, fieldIndent, "colorVariation", Num(entry.colorVariation), true, nl);
+            AppendField(builder, fieldIndent, "yOffset", Num(entry.yOffset), true, nl);
             AppendField(builder, fieldIndent, "placementAttempts",
                 entry.placementAttempts.ToString(CultureInfo.InvariantCulture), true, nl);
             AppendField(builder, fieldIndent, "windStrength", Num(entry.windStrength), true, nl);

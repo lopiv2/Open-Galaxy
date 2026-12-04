@@ -436,4 +436,31 @@ public class TerrainGenerator
 
         return SampleTerrainHeight(worldX, worldZ);
     }
+
+    // Height of the RENDERED mesh surface (not the analytic noise height).
+    // Tile meshes are linear between grid vertices, so on rugged ground the
+    // chord can deviate ~1 m from the analytic height: vegetation placed at
+    // the analytic height floats above bumps and sinks in hollows. Bilinear
+    // interpolation of the same grid reproduces the visual surface exactly,
+    // gluing placements to the ground with no manual yOffset tuning.
+    public float GetMeshHeight(float worldX, float worldZ, int vertsPerSide)
+    {
+        float step = tileSize / Mathf.Max(2, vertsPerSide - 1);
+        float gx = worldX / step;
+        float gz = worldZ / step;
+        int x0 = Mathf.FloorToInt(gx);
+        int z0 = Mathf.FloorToInt(gz);
+        float tx = gx - x0;
+        float tz = gz - z0;
+
+        float h00 = SampleTerrainHeight(x0 * step, z0 * step);
+        float h10 = SampleTerrainHeight((x0 + 1) * step, z0 * step);
+        float h01 = SampleTerrainHeight(x0 * step, (z0 + 1) * step);
+        float h11 = SampleTerrainHeight((x0 + 1) * step, (z0 + 1) * step);
+
+        return Mathf.Lerp(
+            Mathf.Lerp(h00, h10, tx),
+            Mathf.Lerp(h01, h11, tx),
+            tz);
+    }
 }

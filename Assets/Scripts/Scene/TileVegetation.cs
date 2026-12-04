@@ -42,7 +42,8 @@ public class TileVegetation : MonoBehaviour
     private static float nextZoneScan;
 
     public static void Attach(GameObject tile, Vector2Int coordinate, float tileSize,
-        TerrainGenerator generator, VegetationPrototype prototype, Transform viewer)
+        TerrainGenerator generator, VegetationPrototype prototype, Transform viewer,
+        int vertsPerSide = 0)
     {
         if (tile == null || generator == null || prototype == null || prototype.mesh == null)
         {
@@ -51,11 +52,11 @@ public class TileVegetation : MonoBehaviour
 
         TileVegetation vegetation = tile.AddComponent<TileVegetation>();
         vegetation.hideFlags = tile.hideFlags;
-        vegetation.Initialize(coordinate, tileSize, generator, prototype, viewer);
+        vegetation.Initialize(coordinate, tileSize, generator, prototype, viewer, vertsPerSide);
     }
 
     private void Initialize(Vector2Int coordinate, float tileSize, TerrainGenerator generator,
-        VegetationPrototype prototype, Transform viewer)
+        VegetationPrototype prototype, Transform viewer, int vertsPerSide = 0)
     {
         mesh = prototype.mesh;
         materials = prototype.materials;
@@ -129,8 +130,20 @@ public class TileVegetation : MonoBehaviour
                 float scale = Mathf.Lerp(settings.minScale, settings.maxScale, (float)random.NextDouble());
                 float yaw = (float)random.NextDouble() * 360f;
 
+                // Glue to the rendered mesh surface (see TileGrass): the
+                // tile mesh is linear between grid vertices, so analytic
+                // heights float above bumps. No manual offset needed.
+                float groundY = height;
+                if (vertsPerSide > 1)
+                {
+                    groundY = generator.GetMeshHeight(
+                        coordinate.x * tileSize + x,
+                        coordinate.y * tileSize + z,
+                        vertsPerSide);
+                }
+
                 placements.Add(Matrix4x4.TRS(
-                    new Vector3(x, height + settings.yOffset * scale, z),
+                    new Vector3(x, groundY + settings.yOffset * scale, z),
                     Quaternion.Euler(0f, yaw, 0f),
                     Vector3.one * scale));
                 break;
@@ -227,9 +240,13 @@ public class TileVegetation : MonoBehaviour
             RebuildWorldMatrices();
         }
 
-        Transform target = viewer != null
-            ? viewer
-            : (Camera.main != null ? Camera.main.transform : null);
+        // Same camera-following rule as TileGrass: instanced grass/LOD is
+        // culled around the player camera in play mode (native detail
+        // behaviour), around the fixed viewer otherwise (ship anchor in
+        // game setup, dummy viewer in the editor preview).
+        Transform target = viewer;
+        if ((Application.isPlaying || target == null) && Camera.main != null)
+            target = Camera.main.transform;
 
         // No viewer (e.g. a standalone editor preview) means no distance culling.
         // With a LOD mesh, instances are bucketed individually (terrain-detail

@@ -214,15 +214,15 @@ Material:
     - _CliffWorldSize: 1000
     - _Cull: 2
     - _Cutoff: 0.5
-    - _DetailAOStrength: 3
+    - _DetailAOStrength: 1
     - _DetailAlbedoMapScale: 1
     - _DetailEnabled: 1
     - _DetailFadeDistance: 350
     - _DetailHeightScale: 0.015
     - _DetailNormalMapScale: 1
-    - _DetailNormalStrength: 10
-    - _DetailStrength: 5
-    - _DetailTiling: 0.05
+    - _DetailNormalStrength: 2
+    - _DetailStrength: 10
+    - _DetailTiling: 0.1
     - _DstBlend: 0
     - _DstBlendAlpha: 0
     - _EnvironmentReflections: 1

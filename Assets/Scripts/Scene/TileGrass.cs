@@ -28,7 +28,8 @@ public class TileGrass : MonoBehaviour
     private GrassSettings settingsRef;
 
     public static void Attach(GameObject tile, Vector2Int coordinate, float tileSize,
-        TerrainGenerator generator, GrassPrototype prototype, Transform viewer)
+        TerrainGenerator generator, GrassPrototype prototype, Transform viewer,
+        int vertsPerSide = 0)
     {
         if (tile == null || generator == null || prototype == null || prototype.mesh == null)
         {
@@ -37,11 +38,11 @@ public class TileGrass : MonoBehaviour
 
         TileGrass grass = tile.AddComponent<TileGrass>();
         grass.hideFlags = tile.hideFlags;
-        grass.Initialize(coordinate, tileSize, generator, prototype, viewer);
+        grass.Initialize(coordinate, tileSize, generator, prototype, viewer, vertsPerSide);
     }
 
     private void Initialize(Vector2Int coordinate, float tileSize, TerrainGenerator generator,
-        GrassPrototype prototype, Transform viewer)
+        GrassPrototype prototype, Transform viewer, int vertsPerSide = 0)
     {
         mesh = prototype.mesh;
         material = prototype.material;
@@ -111,8 +112,21 @@ public class TileGrass : MonoBehaviour
                 float scale = Mathf.Lerp(settings.minScale, settings.maxScale, (float)random.NextDouble());
                 float yaw = (float)random.NextDouble() * 360f;
 
+                // Glue to the rendered mesh surface (not the analytic noise
+                // height): the tile mesh is linear between grid vertices, so
+                // on rugged ground the chord deviates from the analytic
+                // height and blades would float or sink. No manual offset.
+                float groundY = height;
+                if (vertsPerSide > 1)
+                {
+                    groundY = generator.GetMeshHeight(
+                        coordinate.x * tileSize + x,
+                        coordinate.y * tileSize + z,
+                        vertsPerSide);
+                }
+
                 placements.Add(Matrix4x4.TRS(
-                    new Vector3(x, height + settings.yOffset * scale, z),
+                    new Vector3(x, groundY + settings.yOffset * scale, z),
                     Quaternion.Euler(0f, yaw, 0f),
                     Vector3.one * scale));
                 break;
@@ -181,13 +195,19 @@ public class TileGrass : MonoBehaviour
             RebuildWorldMatrices();
         }
 
-        Transform target = viewer != null
-            ? viewer
-            : (Camera.main != null ? Camera.main.transform : null);
+        // Native terrain grass follows the camera, not an anchor object: on
+        // foot the ship (viewer) can be hundreds of metres away while the
+        // player walks through bare ground. In play mode the active camera
+        // wins; the viewer stays as fallback (and is the only reference in
+        // the editor preview, where there is no gameplay camera).
+        Transform target = viewer;
+        if ((Application.isPlaying || target == null) && Camera.main != null)
+            target = Camera.main.transform;
 
-        int subMeshCount = Mathf.Clamp(mesh.subMeshCount, 1, 1);
-        if (subMeshCount < 1)
-            return;
+        // Draw every submesh with the single grass material (mirrors
+        // TileVegetation.DrawBatch, which draws all submeshes instead of
+        // only submesh 0, so multi-part billboards are never half-missing).
+        int subMeshCount = Mathf.Max(1, mesh.subMeshCount);
 
         if (Application.isPlaying && settingsRef != null)
             TileVegetation.ApplySceneWind(material, settingsRef.windStrength, settingsRef.windSpeed, settingsRef.windFrequency);
@@ -202,10 +222,7 @@ public class TileGrass : MonoBehaviour
                 int count = Mathf.Min(remaining, MaxInstancesPerBatch);
                 for (int i = 0; i < count; i++)
                     scratch[i] = worldFlat[offset + i];
-                Graphics.DrawMeshInstanced(
-                    mesh, 0, material, scratch, count,
-                    null, ShadowCastingMode.Off, false,
-                    gameObject.layer, camera, LightProbeUsage.Off);
+                DrawMatrices(scratch, count, subMeshCount, camera);
                 offset += count;
                 remaining -= count;
             }
@@ -218,7 +235,7 @@ public class TileGrass : MonoBehaviour
         {
             Matrix4x4 w = worldFlat[i];
             float dx = w.m03 - vp.x;
-            float dz = w.m13 - vp.z;
+            float dz = w.m23 - vp.z;
             float flat2 = dx * dx + dz * dz;
             if (flat2 > maxDistanceSqr)
                 continue;
@@ -237,18 +254,23 @@ public class TileGrass : MonoBehaviour
             scratch[n++] = w;
             if (n == MaxInstancesPerBatch)
             {
-                Graphics.DrawMeshInstanced(
-                    mesh, 0, material, scratch, n,
-                    null, ShadowCastingMode.Off, false,
-                    gameObject.layer, camera, LightProbeUsage.Off);
+                DrawMatrices(scratch, n, subMeshCount, camera);
                 n = 0;
             }
         }
 
         if (n > 0)
         {
+            DrawMatrices(scratch, n, subMeshCount, camera);
+        }
+    }
+
+    private void DrawMatrices(Matrix4x4[] matrices, int count, int subMeshCount, Camera camera)
+    {
+        for (int sub = 0; sub < subMeshCount; sub++)
+        {
             Graphics.DrawMeshInstanced(
-                mesh, 0, material, scratch, n,
+                mesh, sub, material, matrices, count,
                 null, ShadowCastingMode.Off, false,
                 gameObject.layer, camera, LightProbeUsage.Off);
         }

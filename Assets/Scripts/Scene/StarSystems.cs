@@ -194,7 +194,10 @@ public class GrassSettings
     public string prefab;
     public string material;
     // Instances per 1000 x 1000 m terrain tile (before patch/slope rejects).
+    // fieldCount overrides this for the dense camera-anchored GrassField
+    // (0 = reuse countPerTile).
     public int countPerTile = 1500;
+    public int fieldCount;
     public float minScale = 0.8f;
     public float maxScale = 1.6f;
     // Slopes steeper than this (degrees from up) are skipped. 0 = no filter.

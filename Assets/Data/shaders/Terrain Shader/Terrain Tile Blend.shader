@@ -24,6 +24,9 @@ Shader "Custom/URP/Terrain Tile Blend"
         _DetailNormalStrength ("Detail Normal Strength", Range(0, 2)) = 0.8
         _DetailHeightScale ("Detail Height Scale", Range(0, 0.2)) = 0.015
         _DetailAOStrength ("Detail AO Strength", Range(0, 1)) = 0.8
+        [Header(Macro Variation)]
+        _MacroScale ("Macro Noise Scale (features per metre)", Float) = 0.015
+        _MacroStrength ("Macro Variation Strength", Range(0, 1)) = 0.6
         _DetailFadeDistance ("Detail Fade Distance", Float) = 350
 
         [Header(Terrain Overlays)]
@@ -180,6 +183,8 @@ Shader "Custom/URP/Terrain Tile Blend"
                 half _DetailHeightScale;
                 half _DetailAOStrength;
                 half _DetailFadeDistance;
+                half _MacroScale;
+                half _MacroStrength;
 
                 half _OverlayEnabled;
 
@@ -470,6 +475,29 @@ Shader "Custom/URP/Terrain Tile Blend"
                     saturate(_DetailNormalStrength)));
             }
 
+            // Procedural macro variation: large-scale brightness/hue noise
+            // that breaks the base texture's monotony and the detail tiling
+            // repetition. Two octaves of value noise, pure math, no extra
+            // textures (works at every distance, like in real games).
+            float MacroHash(float2 p)
+            {
+                float3 p3 = frac(float3(p.xyx) * 0.1031);
+                p3 += dot(p3, p3.yzx + 33.33);
+                return frac((p3.x + p3.y) * p3.z);
+            }
+
+            float MacroNoise(float2 p)
+            {
+                float2 i = floor(p);
+                float2 f = frac(p);
+                float2 u = f * f * (3.0 - 2.0 * f);
+                return lerp(
+                    lerp(MacroHash(i), MacroHash(i + float2(1.0, 0.0)), u.x),
+                    lerp(MacroHash(i + float2(0.0, 1.0)),
+                        MacroHash(i + float2(1.0, 1.0)), u.x),
+                    u.y);
+            }
+
             // Distance from a world position to a path segment. Used for POI paths.
             float OverlaySegmentDistance(float2 p, float2 a, float2 b)
             {
@@ -682,8 +710,29 @@ Shader "Custom/URP/Terrain Tile Blend"
                 // Baked crevice shadowing from the AO map (ground only).
                 groundColor *= GroundOcclusion(input.uv);
 
+                // Procedural macro: large patches (hectometre scale) of
+                // brightness and dry/wet hue over the ground colour. Applied
+                // before detail/overlays so everything sits in varied soil.
+                float macroN = MacroNoise(input.positionWS.xz * _MacroScale);
+                macroN = macroN * 0.65
+                    + MacroNoise(input.positionWS.xz * _MacroScale * 2.7
+                        + 13.7) * 0.35;
+                float macroN2 = MacroNoise(input.positionWS.zx
+                    * _MacroScale * 1.9 + 7.3);
+                half mStrength = saturate(_MacroStrength);
+                groundColor *= lerp(1.0h - mStrength * 0.5h,
+                    1.0h + mStrength * 0.5h, macroN);
+                groundColor = lerp(groundColor,
+                    groundColor * half3(1.10, 1.0, 0.80),
+                    macroN2 * mStrength);
+
                 // Close-up detail: world-space tiled maps, so walking over a
                 // tile never reveals UV stretching or per-tile repetition.
+                // Slope fade: the planar XZ projection smears on steep faces,
+                // so detail fades out as the surface turns vertical (cliffs
+                // get the cliff texture instead), like in real games.
+                half slopeDetail = smoothstep(0.35h, 0.65h, groundNormalWS.y);
+
                 half detailAmount = saturate(
                     _DetailEnabled
                     * _DetailStrength
@@ -691,6 +740,7 @@ Shader "Custom/URP/Terrain Tile Blend"
                         _DetailFadeDistance * 0.6,
                         _DetailFadeDistance,
                         distance(input.positionWS, _WorldSpaceCameraPos)))
+                    * slopeDetail
                 );
 
                 float2 detailUV = input.positionWS.xz * _DetailTiling;
@@ -727,13 +777,47 @@ Shader "Custom/URP/Terrain Tile Blend"
                     detailUVFinal
                 ).g;
 
+                // High-pass: divide by the broad local average so the
+                // texture's own large blobs and drifts don't print on the
+                // terrain as stains. Real detail maps are high-frequency
+                // grain only; this makes any texture behave that way
+                // (fine grain survives, metre-scale blobs cancel out).
+                half3 detailAvg = SAMPLE_TEXTURE2D_BIAS(
+                    _DetailMap,
+                    sampler_DetailMap,
+                    detailUVFinal,
+                    8.0
+                ).rgb;
+                half detailAvgAO = SAMPLE_TEXTURE2D_BIAS(
+                    _DetailOcclusionMap,
+                    sampler_DetailOcclusionMap,
+                    detailUVFinal,
+                    8.0
+                ).g;
+                half3 detailGrain = detailAlbedo
+                    / max(detailAvg, half3(0.05, 0.05, 0.05));
+                half detailGrainAO = detailAO / max(detailAvgAO, 0.05h);
+
+                // Preserve the average brightness depth (moss vs bare earth)
+                // but only as luminance: the stain's hue variation is gone,
+                // its gentle light/shadow stays.
+                half detailLum = dot(detailAvg, half3(0.299, 0.587, 0.114));
+
                 half3 detailedGround = groundColor
-                    * saturate(detailAlbedo * 2.0h);
+                    * saturate(detailGrain * detailLum * 2.0h);
 
-                detailedGround *= lerp(1.0h, detailAO,
-                    _DetailAOStrength);
+                detailedGround *= lerp(1.0h, saturate(detailGrainAO), _DetailAOStrength);
 
-                groundColor = lerp(groundColor, detailedGround,
+                // Fade to the detail's own AVERAGE tone instead of the raw
+                // base colour: otherwise the fade distance draws a visible
+                // dark disc (detailed near ground vs pale far ground). With
+                // the average tone on both sides, only the grain fades out
+                // and the boundary is invisible at any distance.
+                half detailTone = saturate(detailLum * 2.0h);
+                half3 farGround = groundColor * detailTone;
+                farGround *= lerp(1.0h, saturate(detailAvgAO), _DetailAOStrength);
+
+                groundColor = lerp(farGround, detailedGround,
                     detailAmount);
 
                 half3 litNormal = ApplyDetailNormal(

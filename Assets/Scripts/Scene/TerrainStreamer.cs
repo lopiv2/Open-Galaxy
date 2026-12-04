@@ -74,6 +74,13 @@ public class TerrainStreamer : MonoBehaviour
     [Tooltip("Per-planet grass carpet entries from StarSystems.json (billboards).")]
     public GrassSettings[] grassConfig;
     private GrassPrototype[] grassPrototypes;
+    [Tooltip("Dense camera-anchored grass disc radius cap (m). Beyond it the sparse TileGrass takes over.")]
+    public float grassFieldRadiusCap = 70f;
+    [Tooltip("GrassField slot respawns per frame while moving. Higher = refills faster, costs CPU.")]
+    public int grassFieldPerFrame = 600;
+    [Tooltip("GrassField skips work when the camera is higher than this above ground (m).")]
+    public float grassFieldMaxAltitude = 250f;
+    private GrassField grassField;
 
     [Header("Terrain Overlays")]
     [Tooltip("Per-planet overlay layers from StarSystems.json. Max three slots.")]
@@ -491,6 +498,7 @@ public class TerrainStreamer : MonoBehaviour
         vegetationTileRadius = Mathf.Max(0,
             Mathf.CeilToInt(vegetationRadiusInKilometres * 1000f / tileSize));
         grassPrototypes = BuildGrassPrototypes();
+        AttachGrassField();
 
         outerTileRadiusInKilometres = Mathf.Max(outerTileRadiusInKilometres, tileRadiusInKilometres);
         outerTileRadiusInTiles = Mathf.CeilToInt(
@@ -2360,7 +2368,7 @@ public class TerrainStreamer : MonoBehaviour
 
             for (int i = 0; i < vegetationPrototypes.Length; i++)
             {
-                TileVegetation.Attach(tile, loaded.Key, tileSize, terrainGenerator, vegetationPrototypes[i], ship);
+                TileVegetation.Attach(tile, loaded.Key, tileSize, terrainGenerator, vegetationPrototypes[i], ship, verticesPerSide);
             }
         }
     }
@@ -2446,6 +2454,24 @@ public class TerrainStreamer : MonoBehaviour
         return prototypes.ToArray();
     }
 
+    // Dense camera-anchored carpet around the viewer (native-detail feel).
+    // Lives on tileParent so it shares the terrain frame and persists until
+    // the planet is destroyed. TileGrass stays as the sparse far layer.
+    private void AttachGrassField()
+    {
+        if (grassPrototypes == null || grassPrototypes.Length == 0)
+            return;
+        if (tileParent == null || terrainGenerator == null)
+            return;
+
+        GameObject go = new GameObject("GrassField");
+        go.transform.SetParent(tileParent, false);
+        grassField = go.AddComponent<GrassField>();
+        grassField.Initialize(terrainGenerator, grassPrototypes, ship, tileParent,
+            tileSize, grassFieldRadiusCap, grassFieldPerFrame, grassFieldMaxAltitude,
+            verticesPerSide);
+    }
+
     private void RefreshGrassForLoadedTiles()
     {
         if (grassPrototypes == null || grassPrototypes.Length == 0)
@@ -2474,7 +2500,7 @@ public class TerrainStreamer : MonoBehaviour
 
             for (int i = 0; i < grassPrototypes.Length; i++)
             {
-                TileGrass.Attach(tile, loaded.Key, tileSize, terrainGenerator, grassPrototypes[i], ship);
+                TileGrass.Attach(tile, loaded.Key, tileSize, terrainGenerator, grassPrototypes[i], ship, verticesPerSide);
             }
         }
     }

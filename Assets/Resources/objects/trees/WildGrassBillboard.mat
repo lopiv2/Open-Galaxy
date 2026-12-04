@@ -39,14 +39,16 @@ Material:
     m_Floats:
     - _BumpScale: 1
     - _Cutoff: 0.45
-    - _Smoothness: 0.1
+    - _Smoothness: 1
     - _UseOpacityMap: 1
+    - _VariationAmount: 0.234
     - _WindFrequency: 0.6
     - _WindHeight: 40
     - _WindSpeed: 3.2
     - _WindStrength: 0.18
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
+    - _DryColor: {r: 1.12, g: 0.96, b: 0.58, a: 1}
     - _WindDirection: {r: 1, g: 0, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -1467,6 +1467,7 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             entry.prefab = DrawPrefabPicker("Prefab (billboard)", entry.prefab, vegetationPrefabOptions);
             entry.material = DrawPrefabPicker("Material", entry.material, vegetationMaterialOptions);
             entry.countPerTile = Mathf.Max(0, EditorGUILayout.IntField("Instancias por tile", entry.countPerTile));
+            entry.fieldCount = Mathf.Max(0, EditorGUILayout.IntField("Matas campo denso (0 = usar tile)", entry.fieldCount));
             entry.minScale = Mathf.Max(0.01f, EditorGUILayout.FloatField("Escala mínima", entry.minScale));
             entry.maxScale = Mathf.Max(entry.minScale, EditorGUILayout.FloatField("Escala máxima", entry.maxScale));
             entry.maxSlope = Mathf.Max(0f, EditorGUILayout.FloatField("Pendiente máx. (0 = todas)", entry.maxSlope));
@@ -2696,13 +2697,23 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             }
         }
         // Distance culling needs a viewer. In the editor there is no ship, so
-        // place a dummy one over the centre tile being previewed.
+        // place a dummy one at eye level over the centre tile being previewed.
+        // (At maxTerrainHeight altitude the 3D distance culling hid all hero
+        // grass and LOD billboards from the preview.)
         GameObject viewer = new GameObject("PreviewVegetationViewer");
         viewer.transform.SetParent(previewRoot.transform);
+        float viewerWorldX = (centerTileX + 0.5f) * PreviewTileSize;
+        float viewerWorldZ = (centerTileZ + 0.5f) * PreviewTileSize;
+        Vector2Int viewerTile = new Vector2Int(
+            Mathf.FloorToInt(viewerWorldX / PreviewTileSize),
+            Mathf.FloorToInt(viewerWorldZ / PreviewTileSize));
+        float viewerGround = generator.GetHeightAtLocalPosition(viewerTile,
+            new Vector3(viewerWorldX - viewerTile.x * PreviewTileSize, 0f,
+                viewerWorldZ - viewerTile.y * PreviewTileSize));
         viewer.transform.localPosition = new Vector3(
-            (centerTileX + 0.5f) * PreviewTileSize,
-            streamer.maxTerrainHeight,
-            (centerTileZ + 0.5f) * PreviewTileSize);
+            viewerWorldX,
+            viewerGround + 2f,
+            viewerWorldZ);
         viewer.hideFlags = HideFlags.DontSaveInEditor | HideFlags.DontUnloadUnusedAsset;
         previewVegetationViewer = viewer.transform;
 
@@ -2756,7 +2767,8 @@ public class PlanetTerrainPreviewWindow : EditorWindow
                     {
                         TileVegetation.Attach(
                             tile, coordinate, PreviewTileSize,
-                            generator, prototype, previewVegetationViewer);
+                            generator, prototype, previewVegetationViewer,
+                            verticesPerSide);
                     }
                 }
 
@@ -2766,12 +2778,26 @@ public class PlanetTerrainPreviewWindow : EditorWindow
                     {
                         TileGrass.Attach(
                             tile, coordinate, PreviewTileSize,
-                            generator, prototype, previewVegetationViewer);
+                            generator, prototype, previewVegetationViewer,
+                            verticesPerSide);
                     }
                 }
 
                 generatedTiles++;
             }
+        }
+
+        // Dense camera-anchored carpet around the preview viewer (same as game).
+        if (grassPrototypes != null && grassPrototypes.Length > 0)
+        {
+            GameObject fieldGO = new GameObject("PreviewGrassField");
+            fieldGO.transform.SetParent(previewRoot.transform, false);
+            fieldGO.hideFlags = HideFlags.DontSaveInEditor | HideFlags.DontUnloadUnusedAsset;
+            GrassField field = fieldGO.AddComponent<GrassField>();
+            field.hideFlags = HideFlags.DontSaveInEditor | HideFlags.DontUnloadUnusedAsset;
+            field.Initialize(generator, grassPrototypes, previewVegetationViewer,
+                previewRoot.transform, PreviewTileSize, 70f, 2000, 250f,
+                verticesPerSide);
         }
 
         previewGenerator = generator;
@@ -3770,13 +3796,21 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             return "Hierba: 0.";
 
         int instances = 0;
+        int field = 0;
         foreach (GrassPrototype prototype in prototypes)
         {
             if (prototype != null && prototype.settings != null)
+            {
                 instances += Mathf.Max(0, prototype.settings.countPerTile) * tiles;
+                int per = prototype.settings.fieldCount > 0
+                    ? prototype.settings.fieldCount
+                    : Mathf.Max(0, prototype.settings.countPerTile);
+                field += per;
+            }
         }
 
-        return "Hierba: " + prototypes.Length + " tipo(s), ~" + instances + " matas.";
+        return "Hierba: " + prototypes.Length + " tipo(s), ~" + instances
+            + " matas/tile + campo denso ~" + field + ".";
     }
 
     private void CleanupPreview()
@@ -5598,6 +5632,8 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             AppendField(builder, fieldIndent, "material", JsonString(entry.material), true, nl);
             AppendField(builder, fieldIndent, "countPerTile",
                 entry.countPerTile.ToString(CultureInfo.InvariantCulture), true, nl);
+            AppendField(builder, fieldIndent, "fieldCount",
+                entry.fieldCount.ToString(CultureInfo.InvariantCulture), true, nl);
             AppendField(builder, fieldIndent, "minScale", Num(entry.minScale), true, nl);
             AppendField(builder, fieldIndent, "maxScale", Num(entry.maxScale), true, nl);
             AppendField(builder, fieldIndent, "maxSlope", Num(entry.maxSlope), true, nl);

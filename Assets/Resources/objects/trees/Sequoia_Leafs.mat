@@ -135,6 +135,7 @@ Material:
     - _Surface: 0
     - _UVSec: 0
     - _UseOpacityMap: 0
+    - _InstanceJitter: 1
     - _VariationAmount: 0
     - _WindFrequency: 0.15
     - _WindHeight: 40

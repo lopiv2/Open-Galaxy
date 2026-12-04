@@ -49,8 +49,12 @@ public class PlanetWeatherController : MonoBehaviour
     private GameObject dustOverlayGO;
     private Image dustOverlayImage;
 
-    // Wind
+    // Wind: base direction per entry (seeded, so each planet/visit
+    // differs), drifted slowly at runtime so the grass wave visibly
+    // veers over minutes. Only vegetation/particles read it, so planets
+    // without vegetation are unaffected by design.
     private Vector3 windDir = Vector3.right;
+    private float windAngle;
     private float gustPhase;
     private float gustValue = 1f;
     private WindZone windZone;
@@ -208,6 +212,7 @@ public class PlanetWeatherController : MonoBehaviour
         UnityEngine.Random.InitState(s == 0 ? 12345 : s);
 
         float ang = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+        windAngle = ang;
         windDir = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)).normalized;
         gustPhase = UnityEngine.Random.Range(0f, 100f);
 
@@ -615,13 +620,33 @@ public class PlanetWeatherController : MonoBehaviour
             // No storm: make sure the suns are back at full glow.
             if (PlanetDayNightController.Instance != null)
                 PlanetDayNightController.Instance.StormDim = 0f;
-            return;
         }
-        // Gusts: slow hurricane breathing 0.7..1.15 + fast flutter.
-        float t = Time.time + gustPhase;
-        float slow = 0.5f + 0.5f * Mathf.Sin(t * 0.35f);
-        float fast = 0.5f + 0.5f * Mathf.Sin(t * 2.1f + Mathf.Sin(t * 0.9f) * 2f);
-        gustValue = 0.72f + 0.28f * slow + 0.12f * fast;
+        // Living wind for every weather (not just storms): slow veering so
+        // the grass/leaf wave changes direction over minutes, plus a gentle
+        // breeze breathing so strength differs from moment to moment. The
+        // base angle is seeded per entry, so each planet/visit differs.
+        // Vegetation reads this through the WindZone (TileVegetation /
+        // TileGrass / GrassField); planets without vegetation ignore it.
+        float bt = Time.time + gustPhase * 13.7f;
+        float sway = Mathf.Sin(bt * 0.05f) * 0.4f;
+        float bSlow = 0.5f + 0.5f * Mathf.Sin(bt * 0.35f);
+        float bFast = 0.5f + 0.5f * Mathf.Sin(bt * 2.1f + Mathf.Sin(bt * 0.9f) * 2f);
+        if (settings.type == WeatherType.Sandstorm)
+        {
+            // Gusts: slow hurricane breathing 0.7..1.15 + fast flutter.
+            float t = Time.time + gustPhase;
+            float slow = 0.5f + 0.5f * Mathf.Sin(t * 0.35f);
+            float fast = 0.5f + 0.5f * Mathf.Sin(t * 2.1f + Mathf.Sin(t * 0.9f) * 2f);
+            gustValue = 0.72f + 0.28f * slow + 0.12f * fast;
+            sway += Mathf.Sin(bt * 0.6f) * 0.25f * EffectiveIntensity();
+        }
+        else
+        {
+            gustValue = 0.88f + 0.12f * bSlow + 0.05f * bFast;
+        }
+        float va = windAngle + sway;
+        windDir = new Vector3(Mathf.Cos(va), 0f, Mathf.Sin(va)).normalized;
+        SyncWindZone(true);
     }
 
     void LateUpdate()
@@ -766,12 +791,15 @@ public class PlanetWeatherController : MonoBehaviour
             case WeatherType.Sandstorm:
                 main = 2.0f + 3.0f * I;
                 turb = 0.6f + 0.6f * I;
-                if (useGust)
-                {
-                    main *= gustValue;
-                    turb *= gustValue;
-                }
                 break;
+        }
+
+        // Breeze breathing for every weather: vegetation strength differs
+        // from moment to moment, violent in storms, gentle otherwise.
+        if (useGust)
+        {
+            main *= gustValue;
+            turb *= Mathf.Lerp(1f, gustValue, 0.5f);
         }
 
         windZone.windMain = main;

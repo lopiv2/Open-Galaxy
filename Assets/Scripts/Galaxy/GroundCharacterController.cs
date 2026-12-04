@@ -51,8 +51,8 @@ public class GroundCharacterController : MonoBehaviour
     public string pilotControllerResource = "animations/PilotLocomotion";
 
     [Header("Movement")]
-    public float walkSpeed = 3.5f;
-    public float runSpeed = 7f;
+    public float walkSpeed = 1.5f;
+    public float runSpeed = 5f;
     public float rotationSpeed = 12f;
 
     [Header("Pilotable vehicle")]

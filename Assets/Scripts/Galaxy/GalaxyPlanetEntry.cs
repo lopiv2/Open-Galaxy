@@ -1389,7 +1389,10 @@ public class GalaxyPlanetEntry : MonoBehaviour
 
         PlanetWeatherController weather = PlanetWeatherController.Ensure(scene);
         weather.ApplySettings(ws, scene);
-        float changeEvery = system != null ? Mathf.Max(0f, system.weatherChangeSeconds) : 0f;
+        // weatherAuto es el interruptor: solo hay rotación si está activado
+        // Y hay intervalo + al menos 2 opciones con peso. Si está apagado
+        // (o Change Seconds es 0), el clima queda fijo en el sorteado al entrar.
+        float changeEvery = (system != null && system.weatherAuto) ? Mathf.Max(0f, system.weatherChangeSeconds) : 0f;
         weather.ConfigureRotation(pool.ToArray(), changeEvery, baseSeed, !deterministic, scene.currentLocation);
 
         // Time

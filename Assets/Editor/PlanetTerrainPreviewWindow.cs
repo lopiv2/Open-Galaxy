@@ -1060,13 +1060,24 @@ public class PlanetTerrainPreviewWindow : EditorWindow
     {
         EditorGUILayout.Space(4f);
         EditorGUILayout.LabelField("Clima y día/noche (StarSystems.json)", EditorStyles.boldLabel);
-        string[] weatherOptionsList = new string[] { "clear", "sunny", "cloudy", "rain", "snow", "sandstorm" };
-        int wIdx = Mathf.Max(0, System.Array.IndexOf(weatherOptionsList, draftWeatherType ?? "clear"));
-        int wNew = EditorGUILayout.Popup("Weather Type (fallback)", wIdx, weatherOptionsList);
-        draftWeatherType = weatherOptionsList[Mathf.Clamp(wNew, 0, weatherOptionsList.Length - 1)];
+        PlanetWeatherController.WeatherType wKind =
+            (PlanetWeatherController.WeatherType)EditorGUILayout.EnumPopup(
+                new GUIContent("Weather Type (fallback)",
+                    "Clima base del planeta si Weather Options está vacío. Se guarda como texto en minúsculas en StarSystems.json."),
+                ParseWeatherKind(draftWeatherType));
+        draftWeatherType = WeatherKindToJson(wKind);
         draftWeatherIntensity = EditorGUILayout.Slider("Weather Intensity", draftWeatherIntensity, 0f, 1f);
         draftWeatherSeed = EditorGUILayout.IntField("Weather Seed (0=usa seed)", draftWeatherSeed);
-        draftWeatherAuto = EditorGUILayout.Toggle("Weather Auto", draftWeatherAuto);
+        EditorGUILayout.BeginHorizontal();
+        draftWeatherAuto = EditorGUILayout.Toggle(
+            new GUIContent("Weather Auto",
+                "Cambio automático de clima en el planeta.\n\nActivado: cada Weather Change Seconds se sortea un clima de Weather Options según su peso (requiere 2+ opciones y segundos > 0). Cada cambio regenera dirección y ráfagas del viento.\n\nApagado (o segundos = 0): el clima queda fijo en el sorteado al entrar."),
+            draftWeatherAuto);
+        EditorGUILayout.LabelField(
+            new GUIContent("ⓘ",
+                "Cambio automático de clima en el planeta.\n\nActivado: cada Weather Change Seconds se sortea un clima de Weather Options según su peso (requiere 2+ opciones y segundos > 0). Cada cambio regenera dirección y ráfagas del viento.\n\nApagado (o segundos = 0): el clima queda fijo en el sorteado al entrar."),
+            GUILayout.Width(18f));
+        EditorGUILayout.EndHorizontal();
         draftWeatherDeterministic = EditorGUILayout.Toggle("Weather Deterministic (misma seed = mismo clima)", draftWeatherDeterministic);
         draftWeatherChangeSeconds = EditorGUILayout.FloatField("Weather Change Seconds (0=sin rotación)", draftWeatherChangeSeconds);
 
@@ -1078,7 +1089,9 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             if (draftWeatherOptions[i] == null) draftWeatherOptions[i] = new WeatherOption();
             EditorGUILayout.BeginHorizontal();
             EditorGUILayout.LabelField("[" + i + "]", GUILayout.Width(28f));
-            draftWeatherOptions[i].type = EditorGUILayout.TextField(draftWeatherOptions[i].type ?? "clear", GUILayout.Width(120f));
+            PlanetWeatherController.WeatherType optKind = ParseWeatherKind(draftWeatherOptions[i].type);
+            optKind = (PlanetWeatherController.WeatherType)EditorGUILayout.EnumPopup(optKind, GUILayout.Width(120f));
+            draftWeatherOptions[i].type = WeatherKindToJson(optKind);
             draftWeatherOptions[i].weight = EditorGUILayout.FloatField(draftWeatherOptions[i].weight, GUILayout.Width(70f));
             draftWeatherOptions[i].intensity = EditorGUILayout.Slider(draftWeatherOptions[i].intensity, 0f, 1f);
             if (GUILayout.Button("X", GUILayout.Width(22f)))
@@ -4198,9 +4211,34 @@ public class PlanetTerrainPreviewWindow : EditorWindow
         for (int i = 0; i < source.Length; i++)
         {
             if (source[i] == null) { copy[i] = null; continue; }
-            copy[i] = new WeatherOption { type = source[i].type, weight = source[i].weight, intensity = source[i].intensity };
+            copy[i] = new WeatherOption { type = WeatherKindToJson(ParseWeatherKind(source[i].type)), weight = source[i].weight, intensity = source[i].intensity };
         }
         return copy;
+    }
+
+    // Weather type as enum in the editor, string in JSON (JsonUtility parses
+    // enums as int, so WeatherOption.type stays string for compat). Canonical
+    // JSON form is lowercase ("clear", "sandstorm"...); legacy aliases
+    // ("tormenta", "tormenta de arena") map to sandstorm on load/save.
+    private static PlanetWeatherController.WeatherType ParseWeatherKind(string s)
+    {
+        switch ((s ?? "clear").Trim().ToLowerInvariant())
+        {
+            case "sunny": return PlanetWeatherController.WeatherType.Sunny;
+            case "cloudy": return PlanetWeatherController.WeatherType.Cloudy;
+            case "rain": return PlanetWeatherController.WeatherType.Rain;
+            case "snow": return PlanetWeatherController.WeatherType.Snow;
+            case "sandstorm":
+            case "tormenta":
+            case "tormenta de arena":
+                return PlanetWeatherController.WeatherType.Sandstorm;
+            default: return PlanetWeatherController.WeatherType.Clear;
+        }
+    }
+
+    private static string WeatherKindToJson(PlanetWeatherController.WeatherType kind)
+    {
+        return kind.ToString().ToLowerInvariant();
     }
 
     private static LandingDustSettings CloneLandingDust(LandingDustSettings source)
@@ -5673,7 +5711,7 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             WeatherOption opt = options[i];
             if (opt == null) continue;
             builder.Append(itemIndent).Append('{').Append(nl);
-            AppendField(builder, fieldIndent, "type", JsonString(opt.type), true, nl);
+            AppendField(builder, fieldIndent, "type", JsonString(WeatherKindToJson(ParseWeatherKind(opt.type))), true, nl);
             AppendField(builder, fieldIndent, "weight", Num(opt.weight), true, nl);
             AppendField(builder, fieldIndent, "intensity", Num(opt.intensity), false, nl);
             builder.Append(itemIndent).Append('}');

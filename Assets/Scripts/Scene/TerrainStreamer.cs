@@ -2207,6 +2207,14 @@ public class TerrainStreamer : MonoBehaviour
                     runtimeMaterial.SetFloat("_WindFrequency", settings.windFrequency);
                 if (runtimeMaterial.HasProperty("_WindHeight"))
                     runtimeMaterial.SetFloat("_WindHeight", windHeight);
+                // Hero grass (vegetation entries) in unison like the carpet.
+                // Trees keep their jitter: same shader, different material.
+                if (runtimeMaterial.HasProperty("_InstanceJitter")
+                    && settings != null
+                    && ((settings.label != null && settings.label.ToLower().Contains("grass"))
+                        || (settings.prefab != null && settings.prefab.ToLower().Contains("grass"))
+                        || (settings.material != null && settings.material.ToLower().Contains("grass"))))
+                    runtimeMaterial.SetFloat("_InstanceJitter", 0f);
 
                 runtimeMaterials[m] = runtimeMaterial;
             }
@@ -2324,6 +2332,15 @@ public class TerrainStreamer : MonoBehaviour
 
             if (runtimeMaterial.HasProperty("_VariationAmount"))
                 runtimeMaterial.SetFloat("_VariationAmount", settings.colorVariation);
+            // LOD grass billboards in unison too (lodMaterial WildGrassBillboard).
+            if (runtimeMaterial.HasProperty("_InstanceJitter")
+                && settings != null
+                && ((settings.label != null && settings.label.ToLower().Contains("grass"))
+                    || (settings.prefab != null && settings.prefab.ToLower().Contains("grass"))
+                    || (settings.material != null && settings.material.ToLower().Contains("grass"))
+                    || (settings.lodMaterial != null && settings.lodMaterial.ToLower().Contains("grass"))
+                    || (slotSource != null && slotSource.name.ToLower().Contains("grass"))))
+                runtimeMaterial.SetFloat("_InstanceJitter", 0f);
 
             runtimeMaterials[m] = runtimeMaterial;
         }
@@ -2442,6 +2459,11 @@ public class TerrainStreamer : MonoBehaviour
                 runtimeMaterial.SetFloat("_WindHeight", windHeight);
             if (runtimeMaterial.HasProperty("_VariationAmount"))
                 runtimeMaterial.SetFloat("_VariationAmount", settings.colorVariation);
+            // Grass carpet in unison: the wind wave is driven only by world
+            // position + time (dot(worldPos, windDir) * freq), no random
+            // per-instance phase. Trees keep jitter via their own material.
+            if (runtimeMaterial.HasProperty("_InstanceJitter"))
+                runtimeMaterial.SetFloat("_InstanceJitter", 0f);
 
             prototypes.Add(new GrassPrototype
             {

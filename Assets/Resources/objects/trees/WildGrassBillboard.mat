@@ -41,6 +41,7 @@ Material:
     - _Cutoff: 0.45
     - _Smoothness: 1
     - _UseOpacityMap: 1
+    - _InstanceJitter: 0
     - _VariationAmount: 0.234
     - _WindFrequency: 0.6
     - _WindHeight: 40

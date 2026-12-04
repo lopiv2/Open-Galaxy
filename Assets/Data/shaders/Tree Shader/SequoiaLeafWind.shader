@@ -17,6 +17,7 @@ Shader "Custom/SequoiaLeafWind"
         _WindSpeed ("Wind Speed (rad/s)", Float) = 2.2
         _WindFrequency ("Wind Spatial Frequency", Float) = 0.15
         _WindHeight ("Model Height (m)", Float) = 40.0
+        _InstanceJitter ("Instance Phase Jitter (0=unison)", Range(0,1)) = 0
     }
     SubShader
     {
@@ -71,6 +72,7 @@ Shader "Custom/SequoiaLeafWind"
             float _WindSpeed;
             float _WindFrequency;
             float _WindHeight;
+            float _InstanceJitter;
 
             Varyings vert(Attributes input)
             {
@@ -85,7 +87,7 @@ Shader "Custom/SequoiaLeafWind"
                 windDir /= max(0.0001, length(windDir));
                 float instanceOffset = 0.0;
                 #ifdef UNITY_INSTANCING_ENABLED
-                    instanceOffset = (float)(unity_InstanceID % 97) * 0.7;
+                    instanceOffset = (float)(unity_InstanceID % 97) * 0.7 * _InstanceJitter;
                 #endif
                 float phase = _Time.y * _WindSpeed
                     + dot(worldPos.xz, windDir) * _WindFrequency
@@ -136,7 +138,10 @@ Shader "Custom/SequoiaLeafWind"
                 float3 viewDir = normalize(_WorldSpaceCameraPos - input.worldPos);
                 float3 halfVec = normalize(mainLight.direction + viewDir);
                 float spec = pow(saturate(dot(normalWS, halfVec)), exp2(1.0 + _Smoothness * 10.0)) * (1.0 - _Smoothness * 0.7) * 0.25;
-                float3 ambient = albedo * 0.35;
+                half3 ambientSH = SampleSH(normalWS);
+                float lum = length(mainLight.color) * 0.57735;
+                float nightDim = saturate(lum * 1.2 + 0.05);
+                float3 ambient = albedo * ambientSH * nightDim;
                 return half4(diffuse + ambient + spec * mainLight.color, 1);
             }
             ENDHLSL

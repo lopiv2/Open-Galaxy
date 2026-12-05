@@ -9,6 +9,8 @@ public class GroundFootprints : MonoBehaviour
     public string textureResourcePath = "fx/FootPrint_Boot_d";
     public string normalTextureResourcePath = "fx/FootPrint_Boot_n";
     public float stepDistance = 1.8f;
+    [Tooltip("Stride between footprints while running. <= 0 reuses stepDistance, so walk and run share cadence.")]
+    public float stepDistanceRun = 2.6f;
     public float footSpacing = 0.12f;
     public float forwardOffset = 0.05f;
     public float size = 0.28f;
@@ -124,7 +126,15 @@ public class GroundFootprints : MonoBehaviour
         Vector3 delta = worldPosition - lastSpawnPosition;
         delta.y = 0f;
 
-        if (delta.magnitude < stepDistance)
+        // Running uses its own stride so its cadence can be tuned without
+        // touching the walk rhythm.
+        float interval = stepDistance;
+        if (isRunning == true && stepDistanceRun > 0f)
+        {
+            interval = stepDistanceRun;
+        }
+
+        if (delta.magnitude < interval)
         {
             return;
         }
@@ -147,18 +157,18 @@ public class GroundFootprints : MonoBehaviour
         Vector3 right = Vector3.Cross(Vector3.up, flatForward).normalized;
 
         // Catch up if the character moved a long distance in one frame.
-        int steps = Mathf.FloorToInt(delta.magnitude / stepDistance);
+        int steps = Mathf.FloorToInt(delta.magnitude / interval);
         steps = Mathf.Clamp(steps, 1, 4);
 
         Vector3 dir = delta.normalized;
         for (int i = 1; i <= steps; i++)
         {
-            Vector3 stepPos = lastSpawnPosition + dir * (stepDistance * i);
+            Vector3 stepPos = lastSpawnPosition + dir * (interval * i);
             SpawnFootprint(stepPos, flatForward, right, nextIsLeft, isRunning);
             nextIsLeft = !nextIsLeft;
         }
 
-        lastSpawnPosition = lastSpawnPosition + dir * (stepDistance * steps);
+        lastSpawnPosition = lastSpawnPosition + dir * (interval * steps);
     }
 
     public void ResetTracking(Vector3 worldPosition)

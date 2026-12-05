@@ -80,6 +80,12 @@ Sistema de combate a pie con reticula centrada (como naves), lasers con
      amplificar el curl de proximales, solo afecta a ese gesto) o
      reconstruir el avatar igualando el reposo de dedos (global, validar
      Idle y Walk).
+     EXPERIMENTO dic-2026 (ok, ADOPTADO): avatar reconstruido
+     rebel_pilot_fingersAvatar.asset (30 huesos de dedos con el reposo
+     del Mixamo origen). Medido en ShootFire nt=0,55: Middle.1 31,6
+     grados en origen y adoptado (antes: 9,6). ADOPCION: el
+     rebel_pilot.prefab original lleva ahora este avatar (override,
+     reversible por control de versiones); la copia se elimino.
 6. **Animator** (`Assets/Resources/animations/PilotLocomotion.controller`):
    - Capa base: `Idle`/`Walk`/`Run`/`Driving` + `DrawingGun` (trigger `Draw`
      desde `AnyState`) con salida a `Idle`; `Holster` (mismo clip a velocidad
@@ -129,10 +135,14 @@ Sistema de combate a pie con reticula centrada (como naves), lasers con
 
 ## 4. Reticula, lasers e impactos (reutilizacion)
 
-- Reticula: el `Crosshair` de las naves (`Hud.prefab`), forzado al centro de
-  pantalla y teñido por `boltColor` mientras el arma esta fuera.
-  `GroundCompass` lo oculta al bajar; `FootWeaponCombat` lo re-muestra solo
-  armado y lo apaga al envainar/salir.
+- Reticula: el `Crosshair` de las naves (`Hud.prefab`). Propiedad por modo:
+  en nave lo gestiona `Hud.DisplayCrosshair`; a pie con arma fuera lo
+  fuerza `FootWeaponCombat` al centro y lo tine por `boltColor`; al volante
+  de un vehiculo lo gestiona `PilotableWalkerVehicle` (sigue al raton).
+  `FootWeaponCombat` SOLO lo toca a pie (`LateUpdate` sale sin tocarlo si
+  no hay modo a pie o si se pilota: antes lo apagaba tambien en nave y la
+  dejaba sin reticula). `GroundCompass` lo oculta al bajar y lo restaura
+  al subir.
 - Disparo: rayo desde el centro de la camara (`GetCenterAim`, ignora personaje
   y arma), bolt con el mismo pipeline de particulas que `PilotableWalkerVehicle`
   (mesh `particles/models/laser`, materiales `laser_material_*`, lights).
@@ -181,7 +191,12 @@ Sistema de combate a pie con reticula centrada (como naves), lasers con
   `AnyState → DrawingGun` usa el trigger `Draw`, no el bool. Al terminar va a
   `Idle` de base y la pose de apuntado la sostiene la capa `Aim` (`AimHold`
   congelado): no hay re-entrada posible.
-- Validado dic-2026 (capa Aim): base `Idle` + `AimHold` al desenfundar;
-  `Walk` en base + `AimHold` andando; `ShootFire` al disparar con vuelta
-  sola a `AimHold`; `Holster` en reverso (poses distintas en nt=1,0 y 0,5)
-  y vuelta a `Idle` sin re-entrada. Municion 20→19 por disparo.
+- Validado dic-2026 (capa Aim): base Idle + AimHold al desenfundar;
+  Walk en base + AimHold andando; ShootFire al disparar con vuelta
+  sola a AimHold; Holster en reverso y vuelta a Idle sin re-entrada.
+  Municion 20-19 por disparo.
+- Validado dic-2026 (reticulas, tras la regresion del LateUpdate que
+  apagaba la de la nave): en nave alpha=1 volando; a pie desarmado
+  oculta; armado centrada y tenida; subido al AT-ST visible siguiendo
+  al raton (la gestiona el walker) y auto-envainado al abordar.
+  Sin errores en consola.

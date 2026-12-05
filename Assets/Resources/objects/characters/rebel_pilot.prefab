@@ -943,7 +943,7 @@ Animator:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2783503942714772731}
   m_Enabled: 1
-  m_Avatar: {fileID: 9000000, guid: cbdca2dd5183cc345977142394c8fdec, type: 3}
+  m_Avatar: {fileID: 9000000, guid: 182e3ab337df513429ff3d388154903e, type: 2}
   m_Controller: {fileID: 9100000, guid: f68c2322efde1e64f98f3821adc4c3d7, type: 2}
   m_CullingMode: 1
   m_UpdateMode: 0
@@ -995,7 +995,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GroundFootprints
   textureResourcePath: fx/FootPrint_Boot_d
   normalTextureResourcePath: fx/FootPrint_Boot_n
-  stepDistance: 1.8
+  stepDistance: 0.8
+  stepDistanceRun: 1.6
   footSpacing: 0.12
   forwardOffset: 0.05
   size: 0.28
@@ -1008,6 +1009,7 @@ MonoBehaviour:
   maxFootprints: 64
   footstepAudioEnabled: 1
   footstepVolumeScale: 1
+  footstepMaxDistance: 100
   runVolumeBoost: 1.25
   footstepEveryN: 1
   footstepMinIntervalWalk: 0.15

@@ -184,14 +184,19 @@ public class FootWeaponCombat : MonoBehaviour
         HandleInput(walker);
     }
 
-    // La reticula se pinta en LateUpdate, despues de Hud.DisplayCrosshair y
-    // del walker aparcado (PilotableWalkerVehicle fuerza alpha=0 en su Update
-    // mientras onFoot==true): asi la ultima palabra la tiene el arma.
+    // La reticula SOLO se gestiona a pie. Fuera de a pie (nave, menus) el
+    // HUD de la nave es el dueño: no tocarla o la apagariamos cada frame
+    // despues de que Hud.DisplayCrosshair la encienda. Al volante de un
+    // vehiculo la gestiona PilotableWalkerVehicle: tampoco tocarla.
     private void LateUpdate()
     {
         GroundCharacterController walker = GroundCharacterController.Instance;
         bool onFoot = walker != null && walker.IsActive
             && walker.CharacterObject != null && walker.CharacterAnimator != null;
+
+        if (onFoot == false)
+            return;
+
         bool driving = false;
 
         if (onFoot)
@@ -200,7 +205,10 @@ public class FootWeaponCombat : MonoBehaviour
             catch (System.Exception) { driving = false; }
         }
 
-        UpdateCrosshair(onFoot && armed && driving == false, Equipped);
+        if (driving)
+            return;
+
+        UpdateCrosshair(armed, Equipped);
     }
 
     private void HandleInput(GroundCharacterController walker)

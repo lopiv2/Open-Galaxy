@@ -296,6 +296,7 @@ public static class MainMenuFunctions
         mainMenu.functions.Add("SelectGalaxyFaction", new System.Action<string>(GalaxyModeFunctions.SelectGalaxyFaction));
         mainMenu.functions.Add("SelectGalaxyLaser", new System.Action<string>(GalaxyModeFunctions.SelectGalaxyLaser));
         mainMenu.functions.Add("StartGalaxyMode", new System.Action<string>(GalaxyModeFunctions.StartGalaxyMode));
+        mainMenu.functions.Add("ContinueGalaxyMode", new System.Action(GalaxySaveManager.ContinueGalaxyMode));
         mainMenu.functions.Add("TestAwingTatooine", new System.Action(GalaxyPlanetTestTool.TestAwingTatooine));
         mainMenu.functions.Add("TestOnFootTatooine", new System.Action(GalaxyPlanetTestTool.TestOnFootTatooine));
         mainMenu.functions.Add("TestFighterCombat", new System.Action(CombatTestTool.TestFighterCombat));
@@ -465,6 +466,7 @@ public static class MainMenuFunctions
                 float buttonDrop = 20;
 
                 buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "Galaxy Mode - Free Roam", "GameButton02", "ActivateSubMenu", "Pick a ship with cockpit, then pick a start planet on the galaxy map.", "Start Game");
+                buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "0. Continuar Galaxia (sandbox)", "ContentButton02", "ContinueGalaxyMode", "Loads persistentDataPath/galaxy_save.json (independent of missions).", "none");
                 buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "1. Choose Ship", "ContentButton02", "ActivateSubMenu", "Ships with cockpit available for Galaxy Mode.", "Galaxy Ships");
                 buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "2. Choose Faction & Laser", "ContentButton02", "ActivateSubMenu", "Pick your allegiance and laser color.", "Galaxy Faction");
                 buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "3. Choose Start Planet", "ContentButton02", "ActivateSubMenu", "Galaxy map: curated start planets with region and faction.", "Galaxy Map");

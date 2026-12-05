@@ -95,6 +95,8 @@ public class GroundCharacterController : MonoBehaviour
 
     // Read by the HUD compass (GroundCompass) to know when to show itself.
     public bool IsActive { get { return active; } }
+    public GameObject CharacterObject { get { return character; } }
+    public Animator CharacterAnimator { get { return animator; } }
     public float ViewYaw { get { return cameraYaw; } }
     public Vector3 CharacterPosition
     {

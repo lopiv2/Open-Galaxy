@@ -47,6 +47,13 @@ public class PlanetNavigation : MonoBehaviour
         return string.IsNullOrEmpty(name) == false && visited.Contains(name);
     }
 
+    // Sandbox save restore: marks a POI visited by name (idempotent).
+    public void MarkVisited(string poiName)
+    {
+        if (string.IsNullOrEmpty(poiName) == false)
+            visited.Add(poiName);
+    }
+
     // World position of a POI. Y comes from the cached ground sample taken
     // when the beacon was spawned (scene anchor is frozen while on planet).
     public Vector3 GetPoiWorldPosition(int index)

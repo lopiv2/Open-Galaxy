@@ -1,0 +1,27 @@
+{
+  "weaponTypesData": [
+    {
+      "type": "dh17_blaster",
+      "displayName": "BlasTech DH-17",
+      "prefab": "dh17_blaster",
+      "handAnchor": "mixamorig:RightHand",
+      "muzzleName": "Muzzle",
+      "drawClip": "DrawingGun",
+      "drawTime": 0.45,
+      "shootClip": "Shooting",
+      "fireInterval": 0.25,
+      "boltSpeed": 160.0,
+      "boltColor": "red",
+      "damage": 12.0,
+      "range": 300.0,
+      "magazineSize": 20,
+      "startReserve": 120,
+      "reloadTime": 1.6,
+      "infiniteReserve": false,
+      "fireAudio": "DH17_Blaster",
+      "dryAudio": "beep05_error",
+      "reloadAudio": "",
+      "drawAudio": ""
+    }
+  ]
+}

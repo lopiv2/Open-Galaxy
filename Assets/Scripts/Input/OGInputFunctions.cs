@@ -1,7 +1,8 @@
-using UnityEngine;
-using UnityEngine.InputSystem;
 using System.Collections;
 using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
 
 public static class OGInputFunctions
 {
@@ -89,7 +90,7 @@ public static class OGInputFunctions
     //This gets the keyboard input
     public static void GetKeyboardAndMouseInput(OGInput ogInput)
     {
-        
+
         // Mouse Input function
         var mouse = Mouse.current;
         float x = 0;
@@ -281,8 +282,9 @@ public static class OGInputFunctions
     public static void StartShakeController(float leftMotorSpeed, float rightMotorSpeed)
     {
         OGSettings settings = OGSettingsFunctions.GetSettings();
+        OGInput ogInput = OGInputFunctions.GetOGInput();
 
-        if (settings.vibrationfeedback == true)
+        if (settings.vibrationfeedback == true & ogInput.keyboardAndMouse == false)
         {
             var gamepad = Gamepad.current;
 
@@ -309,8 +311,9 @@ public static class OGInputFunctions
     public static IEnumerator ShakeControllerForSetTime(float duration, float leftMotorSpeed, float rightMotorSpeed)
     {
         OGSettings settings = OGSettingsFunctions.GetSettings();
+        OGInput ogInput = OGInputFunctions.GetOGInput();
 
-        if (settings.vibrationfeedback == true)
+        if (settings.vibrationfeedback == true & ogInput.keyboardAndMouse == false)
         {
             var gamepad = Gamepad.current;
 

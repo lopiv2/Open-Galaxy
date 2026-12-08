@@ -8808,8 +8808,8 @@
           "intensity": 0.5
         }
       ],
-      "timeOfDayMode": "cycle",
-      "timeOfDay": 0.541,
+      "timeOfDayMode": "fixed",
+      "timeOfDay": 0.556,
       "dayLengthSeconds": 600,
       "timeSeed": 0,
       "cliffs": {

@@ -69,6 +69,20 @@ public class GroundCharacterController : MonoBehaviour
     public float minPitch = -10f;
     public float maxPitch = 50f;
 
+    [Header("Shooter aim (weapon drawn)")]
+    [Tooltip("Pitch limits while the foot weapon is drawn: free aim like a shooter (up to the sky).")]
+    public float aimMinPitch = -80f;
+    public float aimMaxPitch = 80f;
+    [Tooltip("Extra mouse speed multiplier while aiming.")]
+    public float aimMouseMultiplier = 1.5f;
+    [Header("Shooter camera (Outlaws-style over-shoulder)")]
+    [Tooltip("Camera distance behind the head while aiming.")]
+    public float aimDistance = 2.6f;
+    [Tooltip("Camera height above the head while aiming.")]
+    public float aimHeight = 0.45f;
+    [Tooltip("Lateral shoulder offset while aiming: frees the crosshair from the body.")]
+    public float aimShoulder = 0.85f;
+
     private GameObject character;
     private Animator animator;
     private Transform cameraTransform;
@@ -769,6 +783,11 @@ public class GroundCharacterController : MonoBehaviour
     // True while the player holds the orbit input (right-drag / right stick).
     private bool IsOrbitHeld()
     {
+        // Aiming with the weapon drawn is free like a shooter: the mouse
+        // always steers the camera (cursor is hidden in galaxy mode).
+        if (IsAiming() == true)
+            return true;
+
         Mouse mouse = Mouse.current;
         if (mouse != null && mouse.rightButton.isPressed == true)
             return true;
@@ -780,15 +799,35 @@ public class GroundCharacterController : MonoBehaviour
         return false;
     }
 
+    // Shooter mode: weapon drawn and walking (never while driving).
+    private bool IsAiming()
+    {
+        if (active == false || currentVehicle != null)
+            return false;
+
+        try
+        {
+            return FootWeaponCombat.Instance != null && FootWeaponCombat.Instance.IsArmed;
+        }
+        catch (System.Exception)
+        {
+            return false;
+        }
+    }
+
     private void UpdateCameraInput()
     {
+        bool aiming = IsAiming();
+
         // Right mouse drag orbits the camera; the right stick does the same on a pad.
+        // While aiming the mouse orbits freely (no button needed), shooter-style.
         Mouse mouse = Mouse.current;
-        if (mouse != null && mouse.rightButton.isPressed == true)
+        if (mouse != null && (mouse.rightButton.isPressed == true || aiming == true))
         {
             Vector2 delta = mouse.delta.ReadValue();
-            cameraYaw += delta.x * mouseSensitivity;
-            cameraPitch -= delta.y * mouseSensitivity;
+            float sensitivity = mouseSensitivity * (aiming == true ? aimMouseMultiplier : 1f);
+            cameraYaw += delta.x * sensitivity;
+            cameraPitch -= delta.y * sensitivity;
         }
 
         Gamepad gamepad = Gamepad.current;
@@ -804,7 +843,10 @@ public class GroundCharacterController : MonoBehaviour
             }
         }
 
-        cameraPitch = Mathf.Clamp(cameraPitch, minPitch, maxPitch);
+        if (aiming == true)
+            cameraPitch = Mathf.Clamp(cameraPitch, aimMinPitch, aimMaxPitch);
+        else
+            cameraPitch = Mathf.Clamp(cameraPitch, minPitch, maxPitch);
     }
 
     private void MoveCharacter(Keyboard keyboard)
@@ -864,6 +906,17 @@ public class GroundCharacterController : MonoBehaviour
             moveForward = worldMove;
         }
 
+        // Shooter aim: with the weapon drawn the character always faces the
+        // camera (strafe movement), so the crosshair matches the body.
+        if (IsAiming() == true && character != null)
+        {
+            Quaternion faceCam = Quaternion.Euler(0f, cameraYaw, 0f);
+            character.transform.rotation = Quaternion.RotateTowards(
+                character.transform.rotation,
+                faceCam,
+                rotationSpeed * 100f * Time.deltaTime);
+        }
+
         if (animator != null)
         {
             animator.SetFloat("Speed", input, 0.15f, Time.deltaTime);
@@ -903,7 +956,49 @@ public class GroundCharacterController : MonoBehaviour
             }
         }
 
-        Vector3 focus = character.transform.position + Vector3.up * cameraLookHeight;
+        Vector3 focus;
+        Quaternion lookRotation;
+        bool aiming = IsAiming();
+
+        if (aiming == true)
+        {
+            // Outlaws-style over-shoulder: the camera sits behind/above the
+            // head and looks along the aim direction, NOT at the character.
+            // This keeps the body down-left and the center crosshair free,
+            // so the laser from the hand to the aim point stays visible.
+            Quaternion aimRot = Quaternion.Euler(cameraPitch, cameraYaw, 0f);
+            Vector3 aimDir = aimRot * Vector3.forward;
+            Vector3 head = character.transform.position + Vector3.up * cameraLookHeight;
+            focus = head;
+            Vector3 desiredAim = head
+                - aimDir * aimDistance
+                + (aimRot * Vector3.right) * aimShoulder
+                + Vector3.up * aimHeight;
+
+            float aimGround = SampleGroundHeight(desiredAim);
+
+            if (float.IsNaN(aimGround) == false && desiredAim.y < aimGround + 0.3f)
+            {
+                desiredAim.y = aimGround + 0.3f;
+            }
+
+            if (cameraSnap == true)
+            {
+                cameraTransform.position = desiredAim;
+                cameraSnap = false;
+            }
+            else
+            {
+                float t = 1f - Mathf.Exp(-cameraSmooth * Time.deltaTime);
+                cameraTransform.position = Vector3.Lerp(cameraTransform.position, desiredAim, t);
+            }
+
+            lookRotation = Quaternion.LookRotation(aimDir, Vector3.up);
+            cameraTransform.rotation = lookRotation;
+            return;
+        }
+
+        focus = character.transform.position + Vector3.up * cameraLookHeight;
         Vector3 offset = Quaternion.Euler(cameraPitch, cameraYaw, 0f) * new Vector3(cameraShoulder, cameraHeight, -cameraDistance);
         Vector3 desired = focus + offset;
 

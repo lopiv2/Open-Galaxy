@@ -20,9 +20,12 @@ Sistema de combate a pie con reticula centrada (como naves), lasers con
     texturas asignadas. `roughness` queda sin empaquetar para futuro).
   - Prefab: `Assets/Resources/objects/weapons/dh17_blaster.prefab` (creado en
     editor, NUNCA a mano). Escala real: el FBX mide ~453 unidades de largo, se
-    escala a 0,30 m. Modelo rotado 180° Y (el canon del FBX apunta a −Z;
-    el grip se detecto por geometria: seccion fina atras, cuerpo + grip
-    adelante). Hijo `Muzzle` en la boca real `(0, 0.02, 0.17)`.
+    escala a 0,30 m (root a 0,00066). El canon del modelo corre en eje X del
+    root: el root lleva yaw −90° en mano para cañon al frente (+Z mano) y
+    grip abajo (verificado con capturas de Scene enfocada a la mano).
+    Hijo `Muzzle` en la boca real `(234, 127.6, −22)` en unidades del root
+    (~15 cm por delante del origen). `AttachWeapon` respeta el local
+    transform del prefab (no lo resetea a identidad).
   - Catalogo: `Assets/Resources/files/WeaponTypes.json` (completo con municion).
   - Tipos C#: `Assets/Scripts/Scene/WeaponTypes.cs` (`FootWeaponType`).
   - Logica: `Assets/Scripts/Galaxy/FootWeaponCombat.cs` (auto-bootstrap).
@@ -55,7 +58,7 @@ Sistema de combate a pie con reticula centrada (como naves), lasers con
    - **Comprueba la escala**: mide `sharedMesh.bounds` y escala a longitud real
      (~0,25–0,35 m en mano). La DH-17 venia de ~453 unidades → escala 0,00066.
    - **Comprueba la orientacion**: el canon del FBX puede apuntar a −Z. Rota el
-     hijo del modelo 180° Y si hace falta y pon el `Muzzle` en la boca real
+     hijo del modelo 180° Y si hace falta (midiendo el eje del canon con `sharedMesh.bounds` en el frame del root) y rota el **root** en mano hasta dejar canon al frente y grip abajo, verificado con captura de Scene; pon el `Muzzle` en la boca real
      (geometria o captura para verificar; ver prefab DH-17 de referencia).
    - Hijo vacio `Muzzle` en la boca del canon (origen del rayo laser).
 5. **Animaciones**: importa el FBX como **Humanoid** (`animationType 3`,
@@ -124,7 +127,7 @@ Sistema de combate a pie con reticula centrada (como naves), lasers con
 | `drawClip` / `drawTime` | `DrawingGun` / `0.45` | `drawTime` = segundos hasta que aparece en mano |
 | `shootClip` | `Shooting` | Clip por disparo |
 | `fireInterval` | `0.25` | Segundos entre disparos |
-| `boltSpeed` | `160` | m/s (igual que walkers) |
+| `boltSpeed` | `60` | m/s lento estilo cine (a 160 el rayo avanza ~2.7 m/fotograma y a corta distancia nace en el objetivo sin verse salir del arma) |
 | `boltColor` | `red` | `red`/`green`/`yellow` (materiales + tinte impacto) |
 | `damage` | `12` | Reservado (sin NPC con vida aun) |
 | `range` | `300` | Metros del rayo centrado |
@@ -146,6 +149,9 @@ Sistema de combate a pie con reticula centrada (como naves), lasers con
 - Disparo: rayo desde el centro de la camara (`GetCenterAim`, ignora personaje
   y arma), bolt con el mismo pipeline de particulas que `PilotableWalkerVehicle`
   (mesh `particles/models/laser`, materiales `laser_material_*`, lights).
+  Ademas cada disparo dibuja una trazadora `LineRenderer` boca->impacto
+  (0.09 s) + fogonazo de luz en la boca: a corta distancia el rayo ya nace
+  en el objetivo y sin esto no se veria salir del arma.
 - Impacto: `VehicleLaserImpact.Schedule(pos, normal, collider, dist/boltSpeed,
   tinte)` → flash `laser_splash_fx`, **mancha negra** (scorch 18 s),
   **chispas** en metal/roca, **polvo/humo** segun superficie, audio

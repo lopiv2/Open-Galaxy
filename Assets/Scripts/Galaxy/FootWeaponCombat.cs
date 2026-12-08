@@ -57,6 +57,13 @@ public class FootWeaponCombat : MonoBehaviour
     private GameObject greenLight;
     private GameObject yellowLight;
 
+    // Trazadora boca->impacto + fogonazo: a corta distancia el rayo (lento
+    // pero aun rapido por fotograma) ya esta en el blanco en su primer
+    // frame visible, asi que sin esto nunca se ve salir del arma.
+    private LineRenderer tracer;
+    private Light muzzleFlash;
+    private Coroutine tracerRoutine;
+
     public string EquippedWeaponId { get { return string.IsNullOrEmpty(equippedId) ? defaultWeaponId : equippedId; } }
     public bool IsArmed { get { return armed; } }
 
@@ -530,9 +537,13 @@ public class FootWeaponCombat : MonoBehaviour
         }
 
         float dist = Vector3.Distance(from, aimPoint);
-        float boltSpeed = def.boltSpeed > 0f ? def.boltSpeed : 160f;
+        float boltSpeed = def.boltSpeed > 0f ? def.boltSpeed : 60f;
         VehicleLaserImpact.Schedule(aimPoint, aimNormal, aimCollider,
             dist / boltSpeed, BoltTint(def.boltColor));
+
+        // Trazadora + fogonazo: el origen del disparo se ve siempre, tambien
+        // a quemarropa donde el rayo ya nace en el objetivo.
+        ShowTracerFx(from, aimPoint, def);
 
         PlayClip(walker, def.fireAudio, 0.7f);
         state.magazine--;
@@ -634,9 +645,10 @@ public class FootWeaponCombat : MonoBehaviour
         GameObject prefab = Resources.Load<GameObject>(weaponPrefabFolder + def.prefab);
         if (prefab != null && hand != null)
         {
+            // Se respeta el local transform del prefab: ahi va la
+            // orientacion en mano (la DH-17 lleva yaw -90 para cañon al
+            // frente) y la posicion de agarre. No resetear a identidad.
             weaponInstance = Instantiate(prefab, hand, false);
-            weaponInstance.transform.localPosition = Vector3.zero;
-            weaponInstance.transform.localRotation = Quaternion.identity;
             weaponInstance.name = def.prefab;
         }
         else
@@ -673,9 +685,13 @@ public class FootWeaponCombat : MonoBehaviour
 
     private Vector3 MuzzleFallback(GroundCharacterController walker)
     {
-        return walker.CharacterObject.transform.position
+        // Right-hand side so the bolt starts next to the body (visible from
+        // the over-shoulder camera) instead of inside the torso.
+        Transform t = walker.CharacterObject.transform;
+        return t.position
             + Vector3.up * 1.3f
-            + walker.CharacterObject.transform.forward * 0.5f;
+            + t.right * 0.35f
+            + t.forward * 0.6f;
     }
 
     private void UpdateCrosshair(bool visible, FootWeaponType def)
@@ -724,6 +740,16 @@ public class FootWeaponCombat : MonoBehaviour
             Destroy(weaponInstance);
         weaponInstance = null;
         muzzle = null;
+
+        if (tracerRoutine != null)
+        {
+            try { StopCoroutine(tracerRoutine); } catch (System.Exception) { }
+            tracerRoutine = null;
+        }
+        if (tracer != null)
+            tracer.enabled = false;
+        if (muzzleFlash != null)
+            muzzleFlash.enabled = false;
 
         UpdateCrosshair(false, null);
     }
@@ -848,9 +874,14 @@ public class FootWeaponCombat : MonoBehaviour
         main.simulationSpace = ParticleSystemSimulationSpace.Custom;
         if (sceneRoot != null)
             main.customSimulationSpace = sceneRoot;
-        // Escala a pie: mas corto y algo mas lento que los 750 m/s de naves.
-        float speed = def != null && def.boltSpeed > 0f ? def.boltSpeed : 160f;
+        // Escala a pie: rayo lento estilo cine para que se vea viajar
+        // (a 160 m/s avanza ~2.7 m por fotograma y a corta distancia nace
+        // directamente en el objetivo sin verse salir del arma).
+        float speed = def != null && def.boltSpeed > 0f ? def.boltSpeed : 60f;
         main.startLifetime = 3f;
+        float range = def != null && def.range > 0f ? def.range : aimDistance;
+        if (speed > 0f)
+            main.startLifetime = range / speed + 0.5f;
         main.startSize3D = true;
         main.startSizeX = 0.12f;
         main.startSizeY = 0.12f;
@@ -963,6 +994,130 @@ public class FootWeaponCombat : MonoBehaviour
             || string.Equals(boltColor, "plasma", System.StringComparison.OrdinalIgnoreCase))
             return new Color(1f, 0.8f, 0.35f, 1f);
         return new Color(1f, 0.45f, 0.4f, 1f);
+    }
+
+    // Linea boca->impacto unos milisegundos + fogonazo en la boca. La
+    // trazadora usa el mismo material del rayo (compartido, no se tife:
+    // se asigna el rojo/verde/amarillo segun el arma) y se apaga
+    // encogiendo el ancho, sin tocar el alpha del material.
+    private void ShowTracerFx(Vector3 from, Vector3 to, FootWeaponType def)
+    {
+        EnsureTracerFx();
+
+        if (tracer == null)
+            return;
+
+        string color = def != null ? def.boltColor : "red";
+        Material mat = BoltMaterial(color);
+        if (mat != null)
+            tracer.material = mat;
+
+        tracer.positionCount = 2;
+        tracer.SetPosition(0, from);
+        tracer.SetPosition(1, to);
+        tracer.startWidth = 0.07f;
+        tracer.endWidth = 0.07f;
+        tracer.enabled = true;
+
+        if (muzzleFlash != null)
+        {
+            muzzleFlash.transform.position = from;
+            muzzleFlash.color = BoltTint(color);
+            muzzleFlash.enabled = true;
+        }
+
+        if (tracerRoutine != null)
+        {
+            try { StopCoroutine(tracerRoutine); } catch (System.Exception) { }
+            tracerRoutine = null;
+        }
+
+        tracerRoutine = StartCoroutine(TracerFadeRoutine());
+    }
+
+    private void EnsureTracerFx()
+    {
+        if (tracer != null && muzzleFlash != null)
+            return;
+
+        Scene scene = SceneFunctions.GetScene();
+        Transform sceneRoot = scene != null ? scene.transform : null;
+
+        GameObject anchor = GameObject.Find("laserparticleanchor");
+        if (anchor == null)
+        {
+            anchor = new GameObject("laserparticleanchor");
+            if (sceneRoot != null)
+                anchor.transform.SetParent(sceneRoot);
+        }
+
+        if (tracer == null)
+        {
+            GameObject go = new GameObject("footTracer");
+            go.transform.SetParent(anchor.transform);
+            tracer = go.AddComponent<LineRenderer>();
+            tracer.positionCount = 2;
+            tracer.startWidth = 0.07f;
+            tracer.endWidth = 0.07f;
+            tracer.useWorldSpace = true;
+            tracer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            tracer.receiveShadows = false;
+            tracer.enabled = false;
+        }
+
+        if (muzzleFlash == null)
+        {
+            GameObject go = new GameObject("footMuzzleFlash");
+            go.transform.SetParent(anchor.transform);
+            muzzleFlash = go.AddComponent<Light>();
+            muzzleFlash.type = LightType.Point;
+            muzzleFlash.range = 7f;
+            muzzleFlash.intensity = 6f;
+            muzzleFlash.shadows = LightShadows.None;
+            muzzleFlash.enabled = false;
+        }
+    }
+
+    private IEnumerator TracerFadeRoutine()
+    {
+        float duration = 0.09f;
+        float t = 0f;
+
+        while (t < 1f)
+        {
+            t += Time.deltaTime / duration;
+            float w = 0.07f * Mathf.Max(0f, 1f - t);
+
+            if (tracer != null)
+            {
+                tracer.startWidth = w;
+                tracer.endWidth = w;
+            }
+
+            yield return null;
+        }
+
+        if (tracer != null)
+            tracer.enabled = false;
+        if (muzzleFlash != null)
+            muzzleFlash.enabled = false;
+
+        tracerRoutine = null;
+    }
+
+    private static Material BoltMaterial(string boltColor)
+    {
+        if (string.Equals(boltColor, "green", System.StringComparison.OrdinalIgnoreCase)
+            || string.Equals(boltColor, "ion", System.StringComparison.OrdinalIgnoreCase))
+        {
+            return Resources.Load(OGGetAddress.particles + "materials/laser_material_green") as Material;
+        }
+        if (string.Equals(boltColor, "yellow", System.StringComparison.OrdinalIgnoreCase)
+            || string.Equals(boltColor, "plasma", System.StringComparison.OrdinalIgnoreCase))
+        {
+            return Resources.Load(OGGetAddress.particles + "materials/laser_material_yellow") as Material;
+        }
+        return Resources.Load(OGGetAddress.particles + "materials/laser_material_red") as Material;
     }
 
     private static bool HasState(Animator animator, string stateName)

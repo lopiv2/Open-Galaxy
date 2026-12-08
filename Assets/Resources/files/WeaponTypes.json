@@ -10,7 +10,7 @@
       "drawTime": 0.45,
       "shootClip": "Shooting",
       "fireInterval": 0.25,
-      "boltSpeed": 160.0,
+      "boltSpeed": 60.0,
       "boltColor": "red",
       "damage": 12.0,
       "range": 300.0,

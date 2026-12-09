@@ -1,0 +1,9 @@
+{
+  "Planet": "Ryloth",
+  "hyperrouteStops": [
+    {
+      "route": "Corellian Run",
+      "order": 16
+    }
+  ]
+}

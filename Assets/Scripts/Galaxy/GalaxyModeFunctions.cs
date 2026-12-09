@@ -180,7 +180,7 @@ public static class GalaxyModeFunctions
         {
             if (byPlanet.ContainsKey(planetName))
             {
-                result.Add(byPlanet[planetName]);
+                result.Add(PlanetTerrainData.Merge(byPlanet[planetName]));
             }
         }
 
@@ -574,6 +574,14 @@ public static class GalaxyModeFunctions
                             return system.planetPrefab;
                         }
 
+                        // Strict split: prefab moved to terrainData/<Planet>.json.
+                        StarSystem terrain = PlanetTerrainData.TryLoadTerrain(planetName);
+
+                        if (terrain != null && !string.IsNullOrEmpty(terrain.planetPrefab))
+                        {
+                            return terrain.planetPrefab;
+                        }
+
                         if (!string.IsNullOrEmpty(system.planetType))
                         {
                             planetType = system.planetType;
@@ -606,6 +614,14 @@ public static class GalaxyModeFunctions
                     {
                         return system.planetDistance;
                     }
+                }
+
+                // Strict split: distance moved to terrainData/<Planet>.json.
+                StarSystem terrain = PlanetTerrainData.TryLoadTerrain(planetName);
+
+                if (terrain != null && terrain.planetDistance > 0f)
+                {
+                    return terrain.planetDistance;
                 }
             }
         }

@@ -1,0 +1,9 @@
+{
+  "Planet": "Kemal Station",
+  "hyperrouteStops": [
+    {
+      "route": "Triellus Trade Route",
+      "order": 2
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "Planet": "Arkanis",
+  "hyperrouteStops": [
+    {
+      "route": "Corellian Run",
+      "order": 13
+    },
+    {
+      "route": "Triellus Trade Route",
+      "order": 5
+    }
+  ]
+}

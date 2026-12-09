@@ -184,6 +184,8 @@ public static class GalaxyRoutes
                 continue;
             }
 
+            // Merged stops below already cover terrainData files; keep any
+            // legacy inline stops as fallback.
             foreach (HyperrouteStop stop in system.hyperrouteStops)
             {
                 if (stop == null || string.IsNullOrEmpty(stop.route))
@@ -208,6 +210,64 @@ public static class GalaxyRoutes
                 }
 
                 ordered.Add(slot, system.Planet);
+            }
+        }
+
+        // Strict split: hyperrouteStops now live in terrainData/<Planet>.json.
+        // Single LoadAll for all terrain files (no per-planet loads here).
+        Dictionary<string, StarSystem> terrainByPlanet = PlanetTerrainData.LoadAll();
+
+        if (terrainByPlanet != null)
+        {
+            foreach (KeyValuePair<string, StarSystem> entry in terrainByPlanet)
+            {
+                StarSystem terrain = entry.Value;
+
+                if (terrain == null || string.IsNullOrEmpty(terrain.Planet)
+                    || terrain.hyperrouteStops == null)
+                {
+                    continue;
+                }
+
+                foreach (HyperrouteStop stop in terrain.hyperrouteStops)
+                {
+                    if (stop == null || string.IsNullOrEmpty(stop.route))
+                    {
+                        continue;
+                    }
+
+                    SortedList<int, string> ordered;
+
+                    if (!result.TryGetValue(stop.route, out ordered))
+                    {
+                        ordered = new SortedList<int, string>();
+                        result.Add(stop.route, ordered);
+                    }
+
+                    // Avoid duplicates when the same stop exists inline + terrain.
+                    bool alreadyListed = false;
+
+                    foreach (string existing in ordered.Values)
+                    {
+                        if (string.Equals(existing, terrain.Planet, System.StringComparison.OrdinalIgnoreCase))
+                        {
+                            alreadyListed = true;
+                            break;
+                        }
+                    }
+
+                    if (alreadyListed)
+                        continue;
+
+                    int slot = stop.order;
+
+                    while (ordered.ContainsKey(slot))
+                    {
+                        slot++;
+                    }
+
+                    ordered.Add(slot, terrain.Planet);
+                }
             }
         }
 

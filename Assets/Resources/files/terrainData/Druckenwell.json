@@ -1,0 +1,9 @@
+{
+  "Planet": "Druckenwell",
+  "hyperrouteStops": [
+    {
+      "route": "Corellian Run",
+      "order": 4
+    }
+  ]
+}

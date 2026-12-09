@@ -1,0 +1,9 @@
+{
+  "Planet": "New Cov",
+  "hyperrouteStops": [
+    {
+      "route": "Corellian Run",
+      "order": 2
+    }
+  ]
+}

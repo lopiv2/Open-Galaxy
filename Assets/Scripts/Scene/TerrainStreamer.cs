@@ -785,7 +785,10 @@ public class TerrainStreamer : MonoBehaviour
         string folder = "objects/terrain/textures/";
         detailAlbedo = LoadDetailMap(folder + baseName + "_d", "albedo");
         detailNormal = LoadDetailMap(folder + baseName + "_n", "normal");
-        detailHeight = LoadDetailMap(folder + baseName + "_h", "height");
+        // The _h probe is silent on purpose: sets like Ground_forest_detail
+        // ship _dis instead of _h, and the fallback below covers it. Warning
+        // only if neither exists.
+        detailHeight = LoadDetailMap(folder + baseName + "_h", "height", false);
         if (detailHeight == null)
             detailHeight = LoadDetailMap(folder + baseName + "_dis", "height");
         detailOcclusion = LoadDetailMap(folder + baseName + "_ao", "occlusion");
@@ -823,11 +826,11 @@ public class TerrainStreamer : MonoBehaviour
         material.SetFloat("_DetailFadeDistance", Mathf.Max(1f, detailFadeDistance));
     }
 
-    private static Texture2D LoadDetailMap(string resourcePath, string kind)
+    private static Texture2D LoadDetailMap(string resourcePath, string kind, bool warnIfMissing = true)
     {
         Texture2D map = Resources.Load<Texture2D>(resourcePath);
 
-        if (map == null)
+        if (map == null && warnIfMissing)
         {
             Debug.LogWarning("TerrainTileStreamer: Missing detail " + kind
                 + " map at Resources/" + resourcePath);

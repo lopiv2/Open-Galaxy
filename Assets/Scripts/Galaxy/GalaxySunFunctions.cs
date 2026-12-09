@@ -130,6 +130,14 @@ public static class GalaxySunFunctions
             }
         }
 
+        // Strict split: suns now live in terrainData/<Planet>.json.
+        StarSystem terrain = PlanetTerrainData.TryLoadTerrain(planetName);
+
+        if (terrain != null && terrain.suns != null && terrain.suns.Count > 0)
+        {
+            return terrain.suns.ToArray();
+        }
+
         return null;
     }
 

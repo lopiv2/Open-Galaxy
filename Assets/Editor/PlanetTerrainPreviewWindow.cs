@@ -9,9 +9,11 @@ using System.Text;
 using UnityEditor;
 using UnityEngine;
 
-// Editor-only preview: reads a planet from StarSystems.json and builds a small
-// terrain patch with the exact same generator, material, cliff maps, detail
-// maps and procedural overlays used by TerrainStreamer at runtime.
+// Editor-only preview: reads a planet from StarSystems.json (14 identity
+// fields) + terrainData/<Planet>.json (terrain, water, vegetation, suns,
+// hyperroutes...) and builds a small terrain patch with the exact same
+// generator, material, cliff maps, detail maps and procedural overlays used
+// by TerrainStreamer at runtime.
 public class PlanetTerrainPreviewWindow : EditorWindow
 {
     private const string MenuPath = "Tools/Open Galaxy/Planet Terrain Preview";
@@ -383,10 +385,50 @@ public class PlanetTerrainPreviewWindow : EditorWindow
         foreach (StarSystem system in starSystems.starSystemsData)
         {
             if (system != null && string.Equals(system.Planet, selectedPlanet, StringComparison.OrdinalIgnoreCase))
-                return system;
+                return MergeWithTerrainFile(system);
         }
 
         return null;
+    }
+
+    // Strict split: StarSystems.json holds the 14 identity fields, the rest
+    // comes from Assets/Resources/files/terrainData/<Planet>.json on disk.
+    // File IO (not Resources) so the preview sees the file even before Unity
+    // reimports it. Missing file = planet without overrides.
+    private static StarSystem MergeWithTerrainFile(StarSystem baseSystem)
+    {
+        if (baseSystem == null)
+            return null;
+
+        StarSystem terrain = LoadTerrainFile(baseSystem.Planet);
+
+        if (terrain == null)
+            return baseSystem;
+
+        StarSystem merged = JsonUtility.FromJson<StarSystem>(JsonUtility.ToJson(baseSystem));
+        PlanetTerrainData.ApplyTerrain(merged, terrain);
+        return merged;
+    }
+
+    private static StarSystem LoadTerrainFile(string planet)
+    {
+        if (string.IsNullOrEmpty(planet))
+            return null;
+
+        try
+        {
+            string path = PlanetTerrainData.AssetPath(planet);
+
+            if (!File.Exists(path))
+                return null;
+
+            string json = File.ReadAllText(path);
+            return JsonUtility.FromJson<StarSystem>(json);
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private void OnGUI()
@@ -403,7 +445,7 @@ public class PlanetTerrainPreviewWindow : EditorWindow
         EditorGUILayout.LabelField("Planet Terrain Preview", EditorStyles.boldLabel);
         EditorGUILayout.HelpBox(
             "Edita los parámetros del planeta y la vista previa se actualizará sola. " +
-            "'Aplicar a JSON' sobrescribe la configuración en StarSystems.json, incluida la vegetación.",
+            "'Aplicar a JSON' escribe la identidad en StarSystems.json y el terreno en terrainData/<planeta>.json.",
             MessageType.Info);
 
         EditorGUILayout.BeginHorizontal();
@@ -442,7 +484,7 @@ public class PlanetTerrainPreviewWindow : EditorWindow
 
         EditorGUILayout.Space(4f);
         configFoldout = EditorGUILayout.Foldout(
-            configFoldout, "Configuración editable (se guarda en StarSystems.json)", true,
+            configFoldout, "Configuración editable (StarSystems.json + terrainData)", true,
             EditorStyles.foldoutHeader);
 
         if (configFoldout)
@@ -4390,6 +4432,7 @@ public class PlanetTerrainPreviewWindow : EditorWindow
                 return;
             }
 
+            // Strict split: StarSystems.json keeps ONLY the 14 identity fields.
             string planetObject = json.Substring(objectStart, objectEnd - objectStart + 1);
             string nl = json.IndexOf("\r\n", StringComparison.Ordinal) >= 0 ? "\r\n" : "\n";
 
@@ -4400,36 +4443,6 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             planetObject = ReplaceJsonField(planetObject, "planetType",
                 JsonString(draftPlanetType),
                 GetFieldIndent(planetObject, "planetType", nl), nl);
-
-            planetObject = ReplaceJsonField(planetObject, "terrainTexture",
-                JsonString(draftTerrainTexture),
-                GetFieldIndent(planetObject, "terrainTexture", nl), nl);
-
-            planetObject = ReplaceJsonField(planetObject, "detailTexture",
-                JsonString(draftDetailTexture),
-                GetFieldIndent(planetObject, "detailTexture", nl), nl);
-            planetObject = ReplaceJsonField(planetObject, "detailTiling",
-                Num(draftDetailTiling),
-                GetFieldIndent(planetObject, "detailTexture", nl), nl);
-            planetObject = ReplaceJsonField(planetObject, "detailStrength",
-                Num(draftDetailStrength),
-                GetFieldIndent(planetObject, "detailTexture", nl), nl);
-            planetObject = ReplaceJsonField(planetObject, "detailNormalStrength",
-                Num(draftDetailNormalStrength),
-                GetFieldIndent(planetObject, "detailTexture", nl), nl);
-            planetObject = ReplaceJsonField(planetObject, "detailHeightScale",
-                Num(draftDetailHeightScale),
-                GetFieldIndent(planetObject, "detailTexture", nl), nl);
-            planetObject = ReplaceJsonField(planetObject, "detailAOStrength",
-                Num(draftDetailAOStrength),
-                GetFieldIndent(planetObject, "detailTexture", nl), nl);
-            planetObject = ReplaceJsonField(planetObject, "detailFadeDistance",
-                Num(draftDetailFadeDistance),
-                GetFieldIndent(planetObject, "detailTexture", nl), nl);
-
-            planetObject = ReplaceJsonField(planetObject, "skybox",
-                JsonString(draftSkybox),
-                GetFieldIndent(planetObject, "skybox", nl), nl);
 
             planetObject = ReplaceJsonField(planetObject, "X",
                 draftX.ToString(CultureInfo.InvariantCulture),
@@ -4471,158 +4484,9 @@ public class PlanetTerrainPreviewWindow : EditorWindow
                 JsonString(draftSystemSunType),
                 GetFieldIndent(planetObject, "SystemSunType", nl), nl);
 
-            planetObject = ReplaceJsonField(planetObject, "planetPrefab",
-                JsonString(draftPlanetPrefab),
-                GetFieldIndent(planetObject, "planetPrefab", nl), nl);
-
             planetObject = ReplaceJsonField(planetObject, "faction",
                 JsonString(draftFaction),
                 GetFieldIndent(planetObject, "faction", nl), nl);
-
-            planetObject = ReplaceJsonField(planetObject, "planetDistance",
-                draftPlanetDistance.ToString(CultureInfo.InvariantCulture),
-                GetFieldIndent(planetObject, "planetDistance", nl), nl);
-
-            planetObject = ReplaceJsonField(planetObject, "cloudCoverage",
-                draftCloudCoverage.ToString(CultureInfo.InvariantCulture),
-                GetFieldIndent(planetObject, "cloudCoverage", nl), nl);
-
-            planetObject = ReplaceJsonField(planetObject, "cloudOpacity",
-                draftCloudOpacity.ToString(CultureInfo.InvariantCulture),
-                GetFieldIndent(planetObject, "cloudOpacity", nl), nl);
-
-            planetObject = ReplaceJsonField(planetObject, "cloudTint",
-                JsonString(draftCloudTint),
-                GetFieldIndent(planetObject, "cloudTint", nl), nl);
-
-            planetObject = ReplaceJsonField(planetObject, "cloudAltitude",
-                draftCloudAltitude.ToString(CultureInfo.InvariantCulture),
-                GetFieldIndent(planetObject, "cloudAltitude", nl), nl);
-
-            planetObject = ReplaceJsonField(planetObject, "cloudThickness",
-                draftCloudThickness.ToString(CultureInfo.InvariantCulture),
-                GetFieldIndent(planetObject, "cloudThickness", nl), nl);
-
-            planetObject = ReplaceJsonField(planetObject, "cloudPuffs",
-                draftCloudPuffs.ToString(CultureInfo.InvariantCulture),
-                GetFieldIndent(planetObject, "cloudPuffs", nl), nl);
-
-            planetObject = ReplaceJsonField(planetObject, "cloudWhiteout",
-                draftCloudWhiteout.ToString(CultureInfo.InvariantCulture),
-                GetFieldIndent(planetObject, "cloudWhiteout", nl), nl);
-
-            planetObject = ReplaceJsonField(planetObject, "suns",
-                SerializeSuns(draftSuns, GetFieldIndent(planetObject, "suns", nl), nl),
-                GetFieldIndent(planetObject, "suns", nl), nl);
-
-            if (draftHasRelief)
-            {
-                ReliefSettings reliefToSave = new ReliefSettings
-                {
-                    plainsAmp = draftReliefPlainsAmp,
-                    desertAmp = draftReliefDesertAmp,
-                    hillsAmp = draftReliefHillsAmp,
-                    mountAmp = draftReliefMountAmp,
-                    plainsShare = draftReliefPlainsShare,
-                    desertShare = draftReliefDesertShare,
-                    hillsShare = draftReliefHillsShare,
-                    baseHeight = draftReliefBaseHeight
-                };
-                planetObject = ReplaceJsonField(planetObject, "relief",
-                    SerializeRelief(reliefToSave, GetFieldIndent(planetObject, "relief", nl), nl),
-                    GetFieldIndent(planetObject, "relief", nl), nl);
-            }
-            else if (draftReliefFromJson)
-            {
-                planetObject = ReplaceJsonField(planetObject, "relief",
-                    "null",
-                    GetFieldIndent(planetObject, "relief", nl), nl);
-            }
-
-            {
-                WaterSettings waterToSave = new WaterSettings
-                {
-                    enabled = draftHasWater,
-                    level = draftWaterLevel,
-                    color = draftWaterColor,
-                    opacity = draftWaterOpacity
-                };
-                planetObject = ReplaceJsonField(planetObject, "water",
-                    SerializeWater(waterToSave, GetFieldIndent(planetObject, "water", nl), nl),
-                    GetFieldIndent(planetObject, "water", nl), nl);
-            }
-
-            if ((draftHasLandingDust || draftLandingDustFromJson) && draftLandingDust != null)
-            {
-                string dustIndent = GetFieldIndent(planetObject, "landingDust", nl);
-                planetObject = ReplaceJsonField(planetObject, "landingDust",
-                    SerializeLandingDust(draftLandingDust, dustIndent, nl), dustIndent, nl);
-            }
-
-            planetObject = ReplaceJsonField(planetObject, "weatherType",
-                JsonString(draftWeatherType),
-                GetFieldIndent(planetObject, "weatherType", nl), nl);
-
-            planetObject = ReplaceJsonField(planetObject, "weatherIntensity",
-                draftWeatherIntensity.ToString(CultureInfo.InvariantCulture),
-                GetFieldIndent(planetObject, "weatherIntensity", nl), nl);
-
-            planetObject = ReplaceJsonField(planetObject, "weatherSeed",
-                draftWeatherSeed.ToString(CultureInfo.InvariantCulture),
-                GetFieldIndent(planetObject, "weatherSeed", nl), nl);
-
-            planetObject = ReplaceJsonField(planetObject, "weatherAuto",
-                draftWeatherAuto ? "true" : "false",
-                GetFieldIndent(planetObject, "weatherAuto", nl), nl);
-
-            planetObject = ReplaceJsonField(planetObject, "weatherDeterministic",
-                draftWeatherDeterministic ? "true" : "false",
-                GetFieldIndent(planetObject, "weatherDeterministic", nl), nl);
-
-            planetObject = ReplaceJsonField(planetObject, "weatherChangeSeconds",
-                draftWeatherChangeSeconds.ToString(CultureInfo.InvariantCulture),
-                GetFieldIndent(planetObject, "weatherChangeSeconds", nl), nl);
-
-            planetObject = ReplaceJsonField(planetObject, "weatherOptions",
-                SerializeWeatherOptions(draftWeatherOptions, GetFieldIndent(planetObject, "weatherOptions", nl), nl),
-                GetFieldIndent(planetObject, "weatherOptions", nl), nl);
-
-            planetObject = ReplaceJsonField(planetObject, "timeOfDayMode",
-                JsonString(draftTimeOfDayMode),
-                GetFieldIndent(planetObject, "timeOfDayMode", nl), nl);
-
-            planetObject = ReplaceJsonField(planetObject, "timeOfDay",
-                draftTimeOfDay.ToString(CultureInfo.InvariantCulture),
-                GetFieldIndent(planetObject, "timeOfDay", nl), nl);
-
-            planetObject = ReplaceJsonField(planetObject, "dayLengthSeconds",
-                draftDayLengthSeconds.ToString(CultureInfo.InvariantCulture),
-                GetFieldIndent(planetObject, "dayLengthSeconds", nl), nl);
-
-            planetObject = ReplaceJsonField(planetObject, "timeSeed",
-                draftTimeSeed.ToString(CultureInfo.InvariantCulture),
-                GetFieldIndent(planetObject, "timeSeed", nl), nl);
-
-            if ((draftHasCliffs || draftCliffsFromJson) && draftCliffs != null)
-            {
-                string cliffIndent = GetFieldIndent(planetObject, "cliffs", nl);
-                planetObject = ReplaceJsonField(planetObject, "cliffs",
-                    SerializeCliffs(draftCliffs, cliffIndent, nl), cliffIndent, nl);
-            }
-
-            string overlayIndent = GetFieldIndent(planetObject, "overlays", nl);
-            planetObject = ReplaceJsonField(planetObject, "overlays",
-                SerializeOverlays(draftOverlays, overlayIndent, nl), overlayIndent, nl);
-
-            string vegetationIndent = GetFieldIndent(planetObject, "vegetation", nl);
-            planetObject = ReplaceJsonField(planetObject, "vegetation",
-                SerializeVegetation(draftVegetation, vegetationIndent, nl), vegetationIndent, nl);
-
-            string grassIndent = GetFieldIndent(planetObject, "grass", nl);
-            if (grassIndent == null)
-                grassIndent = vegetationIndent;
-            planetObject = ReplaceJsonField(planetObject, "grass",
-                SerializeGrass(draftGrass, grassIndent, nl), grassIndent, nl);
 
             string updated = json.Substring(0, objectStart)
                 + planetObject
@@ -4630,6 +4494,11 @@ public class PlanetTerrainPreviewWindow : EditorWindow
 
             File.WriteAllText(path, updated);
             AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+
+            // Terrain + galaxy extras go to terrainData/<Planet>.json.
+            // Targeted edit: footsteps, hyperrouteStops and any other field
+            // not edited here are preserved as-is.
+            WriteTerrainDataFile();
 
             // Reload StarSystems.json without discarding unsaved POI edits.
             PlanetPOILocation savedLocation = draftLocation;
@@ -4647,7 +4516,9 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             if (regenerateAfterApply)
                 GeneratePreview(null);
 
-            SetStatus("Configuración de " + selectedPlanet + " guardada en StarSystems.json.", MessageType.Info);
+            SetStatus("Configuración de " + selectedPlanet
+                + " guardada en StarSystems.json + terrainData/" + selectedPlanet + ".json.",
+                MessageType.Info);
         }
         catch (Exception exception)
         {
@@ -4655,6 +4526,204 @@ public class PlanetTerrainPreviewWindow : EditorWindow
             SetStatus("No se pudo guardar el JSON: " + exception.Message, MessageType.Error);
         }
     }
+
+    // Writes every non-identity draft field to
+    // Assets/Resources/files/terrainData/<Planet>.json, creating the file
+    // when the planet has no overrides yet. Existing fields that this window
+    // does not edit (footsteps, hyperrouteStops...) are left untouched.
+    private void WriteTerrainDataFile()
+    {
+        string terrainPath = PlanetTerrainData.AssetPath(selectedPlanet);
+        string directory = Path.GetDirectoryName(terrainPath);
+
+        if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
+            Directory.CreateDirectory(directory);
+
+        string terrainObject = File.Exists(terrainPath)
+            ? File.ReadAllText(terrainPath)
+            : "{\n  \"Planet\": " + JsonString(selectedPlanet) + "\n}";
+        string nl = terrainObject.IndexOf("\r\n", StringComparison.Ordinal) >= 0 ? "\r\n" : "\n";
+
+        terrainObject = ReplaceJsonField(terrainObject, "Planet",
+            JsonString(selectedPlanet),
+            GetFieldIndent(terrainObject, "Planet", nl) ?? "  ", nl);
+
+        terrainObject = ReplaceJsonField(terrainObject, "planetPrefab",
+            JsonString(draftPlanetPrefab),
+            GetFieldIndent(terrainObject, "planetPrefab", nl) ?? "  ", nl);
+
+        terrainObject = ReplaceJsonField(terrainObject, "planetDistance",
+            draftPlanetDistance.ToString(CultureInfo.InvariantCulture),
+            GetFieldIndent(terrainObject, "planetDistance", nl) ?? "  ", nl);
+
+        terrainObject = ReplaceJsonField(terrainObject, "terrainTexture",
+            JsonString(draftTerrainTexture),
+            GetFieldIndent(terrainObject, "terrainTexture", nl) ?? "  ", nl);
+
+        terrainObject = ReplaceJsonField(terrainObject, "detailTexture",
+            JsonString(draftDetailTexture),
+            GetFieldIndent(terrainObject, "detailTexture", nl) ?? "  ", nl);
+        string detailIndent = GetFieldIndent(terrainObject, "detailTexture", nl) ?? "  ";
+        terrainObject = ReplaceJsonField(terrainObject, "detailTiling",
+            Num(draftDetailTiling), detailIndent, nl);
+        terrainObject = ReplaceJsonField(terrainObject, "detailStrength",
+            Num(draftDetailStrength), detailIndent, nl);
+        terrainObject = ReplaceJsonField(terrainObject, "detailNormalStrength",
+            Num(draftDetailNormalStrength), detailIndent, nl);
+        terrainObject = ReplaceJsonField(terrainObject, "detailHeightScale",
+            Num(draftDetailHeightScale), detailIndent, nl);
+        terrainObject = ReplaceJsonField(terrainObject, "detailAOStrength",
+            Num(draftDetailAOStrength), detailIndent, nl);
+        terrainObject = ReplaceJsonField(terrainObject, "detailFadeDistance",
+            Num(draftDetailFadeDistance), detailIndent, nl);
+
+        terrainObject = ReplaceJsonField(terrainObject, "skybox",
+            JsonString(draftSkybox),
+            GetFieldIndent(terrainObject, "skybox", nl) ?? "  ", nl);
+
+        terrainObject = ReplaceJsonField(terrainObject, "cloudCoverage",
+            draftCloudCoverage.ToString(CultureInfo.InvariantCulture),
+            GetFieldIndent(terrainObject, "cloudCoverage", nl) ?? "  ", nl);
+
+        terrainObject = ReplaceJsonField(terrainObject, "cloudOpacity",
+            draftCloudOpacity.ToString(CultureInfo.InvariantCulture),
+            GetFieldIndent(terrainObject, "cloudOpacity", nl) ?? "  ", nl);
+
+        terrainObject = ReplaceJsonField(terrainObject, "cloudTint",
+            JsonString(draftCloudTint),
+            GetFieldIndent(terrainObject, "cloudTint", nl) ?? "  ", nl);
+
+        terrainObject = ReplaceJsonField(terrainObject, "cloudAltitude",
+            draftCloudAltitude.ToString(CultureInfo.InvariantCulture),
+            GetFieldIndent(terrainObject, "cloudAltitude", nl) ?? "  ", nl);
+
+        terrainObject = ReplaceJsonField(terrainObject, "cloudThickness",
+            draftCloudThickness.ToString(CultureInfo.InvariantCulture),
+            GetFieldIndent(terrainObject, "cloudThickness", nl) ?? "  ", nl);
+
+        terrainObject = ReplaceJsonField(terrainObject, "cloudPuffs",
+            draftCloudPuffs.ToString(CultureInfo.InvariantCulture),
+            GetFieldIndent(terrainObject, "cloudPuffs", nl) ?? "  ", nl);
+
+        terrainObject = ReplaceJsonField(terrainObject, "cloudWhiteout",
+            draftCloudWhiteout.ToString(CultureInfo.InvariantCulture),
+            GetFieldIndent(terrainObject, "cloudWhiteout", nl) ?? "  ", nl);
+
+        terrainObject = ReplaceJsonField(terrainObject, "suns",
+            SerializeSuns(draftSuns, GetFieldIndent(terrainObject, "suns", nl) ?? "  ", nl),
+            GetFieldIndent(terrainObject, "suns", nl) ?? "  ", nl);
+
+        if (draftHasRelief)
+        {
+            ReliefSettings reliefToSave = new ReliefSettings
+            {
+                plainsAmp = draftReliefPlainsAmp,
+                desertAmp = draftReliefDesertAmp,
+                hillsAmp = draftReliefHillsAmp,
+                mountAmp = draftReliefMountAmp,
+                plainsShare = draftReliefPlainsShare,
+                desertShare = draftReliefDesertShare,
+                hillsShare = draftReliefHillsShare,
+                baseHeight = draftReliefBaseHeight
+            };
+            string reliefIndent = GetFieldIndent(terrainObject, "relief", nl) ?? "  ";
+            terrainObject = ReplaceJsonField(terrainObject, "relief",
+                SerializeRelief(reliefToSave, reliefIndent, nl), reliefIndent, nl);
+        }
+        else if (draftReliefFromJson)
+        {
+            terrainObject = ReplaceJsonField(terrainObject, "relief",
+                "null", GetFieldIndent(terrainObject, "relief", nl) ?? "  ", nl);
+        }
+
+        {
+            WaterSettings waterToSave = new WaterSettings
+            {
+                enabled = draftHasWater,
+                level = draftWaterLevel,
+                color = draftWaterColor,
+                opacity = draftWaterOpacity
+            };
+            string waterIndent = GetFieldIndent(terrainObject, "water", nl) ?? "  ";
+            terrainObject = ReplaceJsonField(terrainObject, "water",
+                SerializeWater(waterToSave, waterIndent, nl), waterIndent, nl);
+        }
+
+        if ((draftHasLandingDust || draftLandingDustFromJson) && draftLandingDust != null)
+        {
+            string dustIndent = GetFieldIndent(terrainObject, "landingDust", nl) ?? "  ";
+            terrainObject = ReplaceJsonField(terrainObject, "landingDust",
+                SerializeLandingDust(draftLandingDust, dustIndent, nl), dustIndent, nl);
+        }
+
+        terrainObject = ReplaceJsonField(terrainObject, "weatherType",
+            JsonString(draftWeatherType),
+            GetFieldIndent(terrainObject, "weatherType", nl) ?? "  ", nl);
+
+        terrainObject = ReplaceJsonField(terrainObject, "weatherIntensity",
+            draftWeatherIntensity.ToString(CultureInfo.InvariantCulture),
+            GetFieldIndent(terrainObject, "weatherIntensity", nl) ?? "  ", nl);
+
+        terrainObject = ReplaceJsonField(terrainObject, "weatherSeed",
+            draftWeatherSeed.ToString(CultureInfo.InvariantCulture),
+            GetFieldIndent(terrainObject, "weatherSeed", nl) ?? "  ", nl);
+
+        terrainObject = ReplaceJsonField(terrainObject, "weatherAuto",
+            draftWeatherAuto ? "true" : "false",
+            GetFieldIndent(terrainObject, "weatherAuto", nl) ?? "  ", nl);
+
+        terrainObject = ReplaceJsonField(terrainObject, "weatherDeterministic",
+            draftWeatherDeterministic ? "true" : "false",
+            GetFieldIndent(terrainObject, "weatherDeterministic", nl) ?? "  ", nl);
+
+        terrainObject = ReplaceJsonField(terrainObject, "weatherChangeSeconds",
+            draftWeatherChangeSeconds.ToString(CultureInfo.InvariantCulture),
+            GetFieldIndent(terrainObject, "weatherChangeSeconds", nl) ?? "  ", nl);
+
+        terrainObject = ReplaceJsonField(terrainObject, "weatherOptions",
+            SerializeWeatherOptions(draftWeatherOptions, GetFieldIndent(terrainObject, "weatherOptions", nl) ?? "  ", nl),
+            GetFieldIndent(terrainObject, "weatherOptions", nl) ?? "  ", nl);
+
+        terrainObject = ReplaceJsonField(terrainObject, "timeOfDayMode",
+            JsonString(draftTimeOfDayMode),
+            GetFieldIndent(terrainObject, "timeOfDayMode", nl) ?? "  ", nl);
+
+        terrainObject = ReplaceJsonField(terrainObject, "timeOfDay",
+            draftTimeOfDay.ToString(CultureInfo.InvariantCulture),
+            GetFieldIndent(terrainObject, "timeOfDayMode", nl) ?? "  ", nl);
+
+        terrainObject = ReplaceJsonField(terrainObject, "dayLengthSeconds",
+            draftDayLengthSeconds.ToString(CultureInfo.InvariantCulture),
+            GetFieldIndent(terrainObject, "dayLengthSeconds", nl) ?? "  ", nl);
+
+        terrainObject = ReplaceJsonField(terrainObject, "timeSeed",
+            draftTimeSeed.ToString(CultureInfo.InvariantCulture),
+            GetFieldIndent(terrainObject, "timeSeed", nl) ?? "  ", nl);
+
+        if ((draftHasCliffs || draftCliffsFromJson) && draftCliffs != null)
+        {
+            string cliffIndent = GetFieldIndent(terrainObject, "cliffs", nl) ?? "  ";
+            terrainObject = ReplaceJsonField(terrainObject, "cliffs",
+                SerializeCliffs(draftCliffs, cliffIndent, nl), cliffIndent, nl);
+        }
+
+        string overlayIndent = GetFieldIndent(terrainObject, "overlays", nl) ?? "  ";
+        terrainObject = ReplaceJsonField(terrainObject, "overlays",
+            SerializeOverlays(draftOverlays, overlayIndent, nl), overlayIndent, nl);
+
+        string vegetationIndent = GetFieldIndent(terrainObject, "vegetation", nl) ?? "  ";
+        terrainObject = ReplaceJsonField(terrainObject, "vegetation",
+            SerializeVegetation(draftVegetation, vegetationIndent, nl), vegetationIndent, nl);
+
+        string grassIndent = GetFieldIndent(terrainObject, "grass", nl) ?? vegetationIndent;
+        terrainObject = ReplaceJsonField(terrainObject, "grass",
+            SerializeGrass(draftGrass, grassIndent, nl), grassIndent, nl);
+
+        File.WriteAllText(terrainPath, terrainObject);
+        AssetDatabase.ImportAsset(terrainPath, ImportAssetOptions.ForceUpdate);
+    }
+
+
 
     private static string GetStarSystemsPath()
     {

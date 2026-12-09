@@ -1,0 +1,9 @@
+{
+  "Planet": "Doldur",
+  "hyperrouteStops": [
+    {
+      "route": "Corellian Run",
+      "order": 3
+    }
+  ]
+}

@@ -179,11 +179,40 @@ public class GalaxyMapPlanetAdder : EditorWindow
         {
             if (system != null && system.Planet == planetName)
             {
-                return system;
+                // Strict split: hyperrouteStops/suns/prefab live in
+                // terrainData/<Planet>.json. Merge them for display.
+                StarSystem terrain = LoadTerrainFile(planetName);
+
+                if (terrain == null)
+                    return system;
+
+                StarSystem merged = JsonUtility.FromJson<StarSystem>(JsonUtility.ToJson(system));
+                PlanetTerrainData.ApplyTerrain(merged, terrain);
+                return merged;
             }
         }
 
         return null;
+    }
+
+    private static StarSystem LoadTerrainFile(string planetName)
+    {
+        if (string.IsNullOrEmpty(planetName))
+            return null;
+
+        try
+        {
+            string terrainPath = PlanetTerrainData.AssetPath(planetName);
+
+            if (!File.Exists(terrainPath))
+                return null;
+
+            return JsonUtility.FromJson<StarSystem>(File.ReadAllText(terrainPath));
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private void DrawMapGrid()
@@ -353,7 +382,7 @@ public class GalaxyMapPlanetAdder : EditorWindow
 
             routeOrder = EditorGUILayout.IntField("Orden en la ruta", routeOrder);
             EditorGUILayout.HelpBox(
-                "Escribe hyperrouteStops en la entrada del sistema. Si ya existía esa ruta, se actualiza su orden.",
+                "Escribe hyperrouteStops en terrainData/<planeta>.json. Si ya existía esa ruta, se actualiza su orden.",
                 MessageType.None);
         }
 
@@ -454,7 +483,6 @@ public class GalaxyMapPlanetAdder : EditorWindow
         string originalSource = source;
         string originalJson = json;
         string sourceNewline = DetectNewline(source);
-        string jsonNewline = DetectNewline(json);
         List<string> changes = new List<string>();
 
         int open;
@@ -512,25 +540,29 @@ public class GalaxyMapPlanetAdder : EditorWindow
             }
         }
 
-        // --- Hyperroute stop (StarSystems.json) ---
+        // --- Hyperroute stop (terrainData/<Planet>.json, strict split) ---
         if (add && applyRoute)
         {
-            int objectStart;
-            int objectEnd;
+            string terrainPath = PlanetTerrainData.AssetPath(selectedPlanet);
+            string terrainDir = Path.GetDirectoryName(terrainPath);
 
-            if (!TryFindSystemObject(json, selectedPlanet, out objectStart, out objectEnd))
+            if (!string.IsNullOrEmpty(terrainDir) && !Directory.Exists(terrainDir))
+                Directory.CreateDirectory(terrainDir);
+
+            string terrainJson = File.Exists(terrainPath)
+                ? File.ReadAllText(terrainPath)
+                : "{\n  \"Planet\": \"" + selectedPlanet.Replace("\"", "") + "\"\n}";
+            string terrainNewline = DetectNewline(terrainJson);
+
+            // Reuse the object-level helper on the terrain file text: it is a
+            // single StarSystem object, same shape as the old inline object.
+            string updatedTerrain = SetHyperrouteStop(terrainJson, route, routeOrder, terrainNewline);
+
+            if (updatedTerrain != terrainJson)
             {
-                SetStatus("No se encontró la entrada de " + selectedPlanet + " en StarSystems.json.", MessageType.Error);
-                return;
-            }
-
-            string objectText = json.Substring(objectStart, objectEnd - objectStart + 1);
-            string updatedObject = SetHyperrouteStop(objectText, route, routeOrder, jsonNewline);
-
-            if (updatedObject != objectText)
-            {
-                json = json.Substring(0, objectStart) + updatedObject + json.Substring(objectEnd + 1);
-                changes.Add(" hyperrouteStops");
+                WriteTextKeepingEncoding(terrainPath, updatedTerrain);
+                AssetDatabase.ImportAsset(terrainPath, ImportAssetOptions.ForceUpdate);
+                changes.Add(" hyperrouteStops (terrainData)");
             }
         }
 

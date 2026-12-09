@@ -1,0 +1,9 @@
+{
+  "Planet": "Mon Gazza",
+  "hyperrouteStops": [
+    {
+      "route": "Corellian Run",
+      "order": 8
+    }
+  ]
+}

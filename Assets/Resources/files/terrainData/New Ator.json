@@ -1,0 +1,9 @@
+{
+  "Planet": "New Ator",
+  "hyperrouteStops": [
+    {
+      "route": "Triellus Trade Route",
+      "order": 3
+    }
+  ]
+}

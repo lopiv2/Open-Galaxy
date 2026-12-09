@@ -1,0 +1,9 @@
+{
+  "Planet": "Issor",
+  "hyperrouteStops": [
+    {
+      "route": "Triellus Trade Route",
+      "order": 4
+    }
+  ]
+}

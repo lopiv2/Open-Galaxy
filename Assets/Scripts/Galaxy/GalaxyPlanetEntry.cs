@@ -1605,7 +1605,9 @@ public class GalaxyPlanetEntry : MonoBehaviour
                 {
                     if (candidate != null && candidate.Planet == planetName)
                     {
-                        return candidate;
+                        // Terrain overrides (relief, water, vegetation, suns,
+                        // hyperroutes...) live in terrainData/<Planet>.json.
+                        return PlanetTerrainData.Merge(candidate);
                     }
                 }
             }

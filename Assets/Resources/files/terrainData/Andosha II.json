@@ -1,0 +1,9 @@
+{
+  "Planet": "Andosha II",
+  "hyperrouteStops": [
+    {
+      "route": "Corellian Run",
+      "order": 7
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "Planet": "Radnor",
+  "hyperrouteStops": [
+    {
+      "route": "Corellian Run",
+      "order": 11
+    }
+  ]
+}

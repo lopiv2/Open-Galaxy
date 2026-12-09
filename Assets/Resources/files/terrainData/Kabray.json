@@ -1,0 +1,9 @@
+{
+  "Planet": "Kabray",
+  "hyperrouteStops": [
+    {
+      "route": "Corellian Run",
+      "order": 5
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "Planet": "Herdessa",
+  "hyperrouteStops": [
+    {
+      "route": "Corellian Run",
+      "order": 9
+    }
+  ]
+}

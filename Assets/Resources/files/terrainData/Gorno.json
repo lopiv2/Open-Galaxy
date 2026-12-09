@@ -1,0 +1,9 @@
+{
+  "Planet": "Gorno",
+  "hyperrouteStops": [
+    {
+      "route": "Corellian Run",
+      "order": 14
+    }
+  ]
+}

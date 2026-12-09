@@ -1,0 +1,9 @@
+{
+  "Planet": "Christophsis",
+  "hyperrouteStops": [
+    {
+      "route": "Corellian Run",
+      "order": 12
+    }
+  ]
+}

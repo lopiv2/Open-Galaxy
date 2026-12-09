@@ -1,0 +1,9 @@
+{
+  "Planet": "Andooweel",
+  "hyperrouteStops": [
+    {
+      "route": "Triellus Trade Route",
+      "order": 1
+    }
+  ]
+}

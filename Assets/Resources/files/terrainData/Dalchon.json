@@ -1,0 +1,9 @@
+{
+  "Planet": "Dalchon",
+  "hyperrouteStops": [
+    {
+      "route": "Corellian Run",
+      "order": 15
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "Planet": "Smuggler's Run",
+  "hyperrouteStops": [
+    {
+      "route": "Corellian Run",
+      "order": 18
+    }
+  ]
+}

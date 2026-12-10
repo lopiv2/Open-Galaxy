@@ -35,7 +35,7 @@ Sistema de combate a pie con reticula centrada (como naves), lasers con
     clips con nombre definidos en el importador: `DrawingGun` (frames 0–60,
     2 s, `ClampForever`) y `Shooting` (frames 0–35, 1,17 s, `ClampForever`,
     one-shot a proposito: en loop el estado no saldria nunca).
-- Animator `Assets/Resources/animations/PilotLocomotion.controller` (editado en
+- Animator `Assets/Data/objects/readyrooms/characters/animations/PlayerLocomotion.controller` (editado en
   editor): parametro `WeaponDrawn` (bool), estados `DrawingGun` y `Shooting`
   con sus clips, transicion `AnyState → DrawingGun` (`WeaponDrawn == true`),
   salidas con exit time `DrawingGun → Idle` y `Shooting → Idle` (0.85).
@@ -89,7 +89,7 @@ Sistema de combate a pie con reticula centrada (como naves), lasers con
      grados en origen y adoptado (antes: 9,6). ADOPCION: el
      rebel_pilot.prefab original lleva ahora este avatar (override,
      reversible por control de versiones); la copia se elimino.
-6. **Animator** (`Assets/Resources/animations/PilotLocomotion.controller`):
+6. **Animator** (`Assets/Data/objects/readyrooms/characters/animations/PlayerLocomotion.controller`):
    - Capa base: `Idle`/`Walk`/`Run`/`Driving` + `DrawingGun` (trigger `Draw`
      desde `AnyState`) con salida a `Idle`; `Holster` (mismo clip a velocidad
      −1, sin transiciones: lo pilota el codigo con `Play("Holster",0,1)`).

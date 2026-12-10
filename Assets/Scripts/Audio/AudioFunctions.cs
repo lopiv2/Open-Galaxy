@@ -7,10 +7,13 @@ using UnityEngine.Audio;
 
 public static class AudioFunctions
 {
+    private static readonly Dictionary<string, AudioClip> loadedAudioClips =
+        new Dictionary<string, AudioClip>(System.StringComparer.Ordinal);
+
     #region start functions
 
     //This creates the audio manager and loads all availible audio clips
-    public static void CreateAudioManager(string address = "none", bool filesAreExternal = false)
+    public static void CreateAudioManager(string address = "none", bool filesAreExternal = false, bool loadAudioClips = true)
     {
         GameObject audioManagerGO = new GameObject();
         audioManagerGO.name = "Audio Manager";
@@ -18,7 +21,8 @@ public static class AudioFunctions
         audioManager.audioMixer = Resources.Load<AudioMixer>(OGGetAddress.audiomixers + "OGAudio");
         audioManager.scene = SceneFunctions.GetScene();
 
-        LoadAudioClips(audioManager);
+        if (loadAudioClips)
+            LoadAudioClips(audioManager);
 
         if (address != "none")
         {
@@ -400,6 +404,9 @@ public static class AudioFunctions
     {
         AudioClip audioClip = null;
 
+        if (string.IsNullOrEmpty(audioName))
+            return null;
+
         if (audioManager != null)
         {
             if (audioManager.audioClips != null)
@@ -417,6 +424,17 @@ public static class AudioFunctions
                 }
             }
         }     
+
+        // Arena/test sessions can opt out of eagerly loading the entire sound
+        // library. Resolve and cache only clips that are actually requested.
+        if (audioClip == null)
+        {
+            if (loadedAudioClips.TryGetValue(audioName, out audioClip))
+                return audioClip;
+
+            audioClip = Resources.Load<AudioClip>(OGGetAddress.audioclips + audioName);
+            loadedAudioClips[audioName] = audioClip;
+        }
 
         return audioClip;
     }

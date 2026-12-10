@@ -22,6 +22,29 @@
       "dryAudio": "beep05_error",
       "reloadAudio": "",
       "drawAudio": ""
+    },
+    {
+      "type": "dl44_heavy",
+      "displayName": "BlasTech DL-44",
+      "prefab": "dh17_blaster",
+      "handAnchor": "mixamorig:RightHand",
+      "muzzleName": "Muzzle",
+      "drawClip": "DrawingGun",
+      "drawTime": 0.55,
+      "shootClip": "Shooting",
+      "fireInterval": 0.5,
+      "boltSpeed": 60.0,
+      "boltColor": "green",
+      "damage": 25.0,
+      "range": 300.0,
+      "magazineSize": 8,
+      "startReserve": 48,
+      "reloadTime": 2.0,
+      "infiniteReserve": false,
+      "fireAudio": "DH17_Blaster",
+      "dryAudio": "beep05_error",
+      "reloadAudio": "",
+      "drawAudio": ""
     }
   ]
 }

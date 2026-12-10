@@ -1,0 +1,171 @@
+using System;
+using System.Collections;
+using UnityEngine;
+
+// M03 - One hostile on foot. Holds HP/shield from its EnemyType def,
+// resolves hits from the player's foot weapon (FootWeaponCombat checks
+// GetComponentInParent<FootEnemy> on the aim collider). On death: falls,
+// fades via destroy timer, emits "foot_kill" ("xpReward|type").
+public class FootEnemy : MonoBehaviour
+{
+    public EnemyType def;
+    public float hp;
+    public float shield;
+    public bool dead;
+    private float lastReactTime = -100f;
+
+    public float Armor
+    {
+        get { return def != null ? Mathf.Clamp01(def.armor) : 0f; }
+    }
+
+    public static FootEnemy Setup(GameObject go, EnemyType enemyDef)
+    {
+        if (go == null || enemyDef == null)
+            return null;
+
+        EnsureCollider(go);
+
+        FootEnemy enemy = go.GetComponent<FootEnemy>();
+        if (enemy == null)
+            enemy = go.AddComponent<FootEnemy>();
+
+        enemy.def = enemyDef;
+        enemy.hp = Math.Max(1, enemyDef.maxHP);
+        enemy.shield = Math.Max(0, enemyDef.shield);
+        enemy.dead = false;
+
+        float scale = enemyDef.scale > 0f ? enemyDef.scale : 1f;
+        if (Math.Abs(scale - 1f) > 0.001f)
+            go.transform.localScale = go.transform.localScale * scale;
+
+        return enemy;
+    }
+
+    // Creature prefabs ship visuals only; combat needs a hit volume.
+    // Prefab roots may carry import scale (Tusken x30): size the capsule in
+    // world units by compensating the lossy scale, or it becomes a giant.
+    private static void EnsureCollider(GameObject go)
+    {
+        if (go.GetComponentInChildren<Collider>(true) != null)
+            return;
+
+        Vector3 ls = go.transform.lossyScale;
+        float sx = Mathf.Abs(ls.x) > 0.001f ? Mathf.Abs(ls.x) : 1f;
+        float sy = Mathf.Abs(ls.y) > 0.001f ? Mathf.Abs(ls.y) : 1f;
+        float sz = Mathf.Abs(ls.z) > 0.001f ? Mathf.Abs(ls.z) : 1f;
+
+        CapsuleCollider capsule = go.AddComponent<CapsuleCollider>();
+        capsule.height = 1.8f / sy;
+        capsule.radius = 0.4f / Math.Min(sx, sz);
+        capsule.center = new Vector3(0f, 0.9f / sy, 0f);
+    }
+
+    // Returns true when this hit killed the enemy. isMelee: fists/claws.
+    // isHeavy: high-power lasers (dl44+). Selects the death animation.
+    public bool TakeDamage(float amount, Vector3 hitPoint, bool isMelee = false, bool isHeavy = false)
+    {
+        if (dead || amount <= 0f)
+            return false;
+
+        float remaining = amount;
+
+        if (shield > 0f)
+        {
+            float absorbed = Math.Min(shield, remaining);
+            shield -= absorbed;
+            remaining -= absorbed;
+        }
+
+        if (remaining > 0f)
+            hp -= remaining;
+
+        if (hp <= 0f)
+        {
+            dead = true;
+            hp = 0f;
+            string deathState = isMelee ? "DyingMelee" : (isHeavy ? "FlyingBack" : "FallingBack");
+            StartCoroutine(DeathRoutine(deathState));
+            RPGEventBus.Emit("foot_kill", (def != null ? def.xpReward : 0) + "|" + (def != null ? def.type : "unknown"));
+            return true;
+        }
+
+        PlayHitReaction();
+        return false;
+    }
+
+    private void PlayHitReaction()
+    {
+        try
+        {
+            if (Time.time - lastReactTime < 0.5f)
+                return;
+
+            Animator animator = GetComponentInChildren<Animator>(true);
+            if (animator == null || CombatAnim.HasState(animator, "HitBody") == false)
+                return;
+
+            lastReactTime = Time.time;
+            CombatAnim.PlayOneShot(this, animator, "HitBody", 0, 0.9f, "Idle",
+                () => dead == false);
+        }
+        catch (Exception) { }
+    }
+
+    private IEnumerator DeathRoutine(string deathState)
+    {
+        try
+        {
+            FootEnemyAI ai = GetComponent<FootEnemyAI>();
+            if (ai != null)
+                ai.enabled = false;
+        }
+        catch (Exception) { }
+
+        // Cause-based death clip when the controller has it; otherwise the
+        // legacy fall-over + sink. Either way the corpse is gone in ~2.6 s.
+        bool animated = false;
+
+        try
+        {
+            Animator animator = GetComponentInChildren<Animator>(true);
+            if (animator != null && string.IsNullOrEmpty(deathState) == false
+                && CombatAnim.HasState(animator, deathState))
+            {
+                animator.CrossFadeInFixedTime(deathState, 0.1f, 0);
+                animated = true;
+            }
+        }
+        catch (Exception) { }
+
+        if (animated == false)
+        {
+            float t = 0f;
+            Quaternion fallen = transform.rotation * Quaternion.Euler(-90f, 0f, 0f);
+            Vector3 start = transform.position;
+
+            while (t < 0.45f)
+            {
+                t += Time.deltaTime;
+                try { transform.rotation = Quaternion.Slerp(transform.rotation, fallen, Math.Min(1f, t * 4f)); }
+                catch (Exception) { break; }
+                yield return null;
+            }
+
+            float wait = 0f;
+            while (wait < 2.1f)
+            {
+                wait += Time.deltaTime;
+                try { transform.position = start + Vector3.down * (wait * 0.15f); }
+                catch (Exception) { break; }
+                yield return null;
+            }
+        }
+        else
+        {
+            yield return new WaitForSeconds(2.6f);
+        }
+
+        Destroy(gameObject);
+    }
+}

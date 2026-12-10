@@ -532,6 +532,10 @@ public class PlanetNavigation : MonoBehaviour
         {
             visited.Add(poi.name);
             HudFunctions.AddToMissionLog("ARRIVED AT " + poi.name);
+            // M01 RPG hook: first real arrival grants XP (save restores use
+            // MarkVisited, which emits nothing, so XP is never double-paid).
+            try { RPGEventBus.Emit("poi_visited", poi.name); }
+            catch (System.Exception) { }
             RetargetNearest(false);
         }
     }

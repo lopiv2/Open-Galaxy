@@ -295,12 +295,21 @@ public static class MainMenuFunctions
         mainMenu.functions.Add("SelectGalaxyShip", new System.Action<string>(GalaxyModeFunctions.SelectGalaxyShip));
         mainMenu.functions.Add("SelectGalaxyFaction", new System.Action<string>(GalaxyModeFunctions.SelectGalaxyFaction));
         mainMenu.functions.Add("SelectGalaxyLaser", new System.Action<string>(GalaxyModeFunctions.SelectGalaxyLaser));
+        mainMenu.functions.Add("SelectGalaxySpecies", new System.Action<string>(GalaxyModeFunctions.SelectGalaxySpecies));
+        mainMenu.functions.Add("SelectGalaxyProfession", new System.Action<string>(GalaxyModeFunctions.SelectGalaxyProfession));
+        mainMenu.functions.Add("OpenGalaxyCharacter", new System.Action(GalaxyModeFunctions.OpenGalaxyCharacter));
+        mainMenu.functions.Add("OpenGalaxyModeScreen", new System.Action(GalaxyModeScreen.Open));
+        mainMenu.functions.Add("CloseGalaxyModeScreen", new System.Action(GalaxyModeScreen.Close));
+        mainMenu.functions.Add("RandomizeGalaxyCharacterName", new System.Action(GalaxyModeFunctions.RandomizeGalaxyCharacterName));
         mainMenu.functions.Add("StartGalaxyMode", new System.Action<string>(GalaxyModeFunctions.StartGalaxyMode));
-        mainMenu.functions.Add("ContinueGalaxyMode", new System.Action(GalaxySaveManager.ContinueGalaxyMode));
+        mainMenu.functions.Add("ContinueGalaxyMode", new System.Action(() => GalaxySaveManager.ContinueGalaxyMode()));
         mainMenu.functions.Add("TestAwingTatooine", new System.Action(GalaxyPlanetTestTool.TestAwingTatooine));
         mainMenu.functions.Add("TestOnFootTatooine", new System.Action(GalaxyPlanetTestTool.TestOnFootTatooine));
         mainMenu.functions.Add("TestFighterCombat", new System.Action(CombatTestTool.TestFighterCombat));
         mainMenu.functions.Add("TestCapitalCombat", new System.Action(CombatTestTool.TestCapitalCombat));
+        mainMenu.functions.Add("TestFootArena", new System.Action(FootCombatArenaTool.TestFootArena));
+        mainMenu.functions.Add("CloseFootArena", new System.Action(FootCombatArenaTool.CloseFootArena));
+        mainMenu.functions.Add("SpawnArenaTusken", new System.Action(() => FootCombatArenaTool.SpawnArenaTusken(12f)));
         mainMenu.functions.Add("ChangeDefaultCameraPosition", new System.Action<string>(ChangeDefaultCameraPosition));
         mainMenu.functions.Add("ChangeResolution", new System.Action<string>(ChangeResolution));
         mainMenu.functions.Add("ChangeDamageLevel", new System.Action<string>(ChangeDamageLevel));
@@ -353,6 +362,9 @@ public static class MainMenuFunctions
         //This manually creates the blank start game menu
         subMenus.Add("Start Game");
         subMenus.Add("Galaxy Mode");
+        subMenus.Add("Galaxy Character");
+        subMenus.Add("Galaxy Species");
+        subMenus.Add("Galaxy Profession");
         subMenus.Add("Galaxy Ships");
         subMenus.Add("Galaxy Faction");
         subMenus.Add("Galaxy Laser");
@@ -456,7 +468,8 @@ public static class MainMenuFunctions
         }
     }
 
-    //This creates the Galaxy Mode flow: Galaxy Mode intro -> Galaxy Ships (cockpit ships) -> Galaxy Map (start planets)
+    //Flujo Modo Galaxia: Galaxy Mode -> pantalla dedicada GalaxyModeScreen
+    // (nombre/especie/profesión/facción/nave/láser/planeta) -> lanzamiento.
     public static void CreateGalaxyModeButtons(MainMenu mainMenu)
     {
         foreach (GameObject subMenu in mainMenu.SubMenus)
@@ -465,12 +478,59 @@ public static class MainMenuFunctions
             {
                 float buttonDrop = 20;
 
-                buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "Galaxy Mode - Free Roam", "GameButton02", "ActivateSubMenu", "Pick a ship with cockpit, then pick a start planet on the galaxy map.", "Start Game");
-                buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "0. Continuar Galaxia (sandbox)", "ContentButton02", "ContinueGalaxyMode", "Loads persistentDataPath/galaxy_save.json (independent of missions).", "none");
-                buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "1. Choose Ship", "ContentButton02", "ActivateSubMenu", "Ships with cockpit available for Galaxy Mode.", "Galaxy Ships");
-                buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "2. Choose Faction & Laser", "ContentButton02", "ActivateSubMenu", "Pick your allegiance and laser color.", "Galaxy Faction");
-                buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "3. Choose Start Planet", "ContentButton02", "ActivateSubMenu", "Galaxy map: curated start planets with region and faction.", "Galaxy Map");
+                buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "Galaxy Mode - Free Roam", "GameButton02", "ActivateSubMenu", "Create your pilot (species, profession, faction) and pick a start planet.", "Start Game");
+                buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "0. Continue Galaxy (sandbox)", "ContentButton02", "ContinueGalaxyMode", "Loads the current Galaxy sandbox save slot (independent of missions).", "none");
+                buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "Open Galaxy Mode screen", "ContentButton02", "OpenGalaxyModeScreen", "Name, species, profession, faction, ship, laser and planet on a single screen.", "none");
                 buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "Back to Start Game", "ContentButton02", "ActivateSubMenu", "", "Start Game");
+
+                RectTransform rt = subMenu.GetComponent<RectTransform>();
+                rt.sizeDelta = new Vector2(0, buttonDrop);
+            }
+
+            if (subMenu.name == "Galaxy Character_Settings")
+            {
+                // Contenido real lo genera GalaxyModeFunctions.RefreshGalaxyCharacterMenu()
+                // cada vez que se abre la ficha, para mostrar el resumen vigente.
+                float buttonDrop = 20;
+
+                buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "Ficha de piloto", "GameButton02", "OpenGalaxyCharacter", "Abriendo ficha...", "none");
+
+                RectTransform rt = subMenu.GetComponent<RectTransform>();
+                rt.sizeDelta = new Vector2(0, buttonDrop);
+            }
+
+            if (subMenu.name == "Galaxy Species_Settings")
+            {
+                float buttonDrop = 20;
+
+                buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "Pick species (visual race)", "GameButton02", "OpenGalaxyCharacter", "Each species uses one on-foot prefab and a slight movement bonus.", "none");
+
+                foreach (GalaxyCharacterCreator.SpeciesDef species in GalaxyCharacterCreator.GetSpecies())
+                {
+                    string label = species.displayName + (species.isProxy ? " *" : "");
+                    string desc = species.description + " " + species.bonusText;
+                    buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, label, "ContentButton02", "SelectGalaxySpecies", desc, species.id);
+                }
+
+                buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "* placeholder visual (same 3D model)", "ContentButton03", "OpenGalaxyCharacter", "Species marked * reuse an existing prefab until they get their own model.", "none");
+                buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "Back to profile", "ContentButton02", "OpenGalaxyCharacter", "", "none");
+
+                RectTransform rt = subMenu.GetComponent<RectTransform>();
+                rt.sizeDelta = new Vector2(0, buttonDrop);
+            }
+
+            if (subMenu.name == "Galaxy Profession_Settings")
+            {
+                float buttonDrop = 20;
+
+                buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "Pick profession", "GameButton02", "OpenGalaxyCharacter", "Small gameplay bonus, no hidden stats.", "none");
+
+                foreach (GalaxyCharacterCreator.ProfessionDef prof in GalaxyCharacterCreator.GetProfessions())
+                {
+                    buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, prof.displayName, "ContentButton02", "SelectGalaxyProfession", prof.description + " " + prof.bonusText, prof.id);
+                }
+
+                buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "Back to profile", "ContentButton02", "OpenGalaxyCharacter", "", "none");
 
                 RectTransform rt = subMenu.GetComponent<RectTransform>();
                 rt.sizeDelta = new Vector2(0, buttonDrop);
@@ -480,13 +540,13 @@ public static class MainMenuFunctions
             {
                 float buttonDrop = 20;
 
-                buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "Select Ship - then pick start planet", "GameButton02", "ActivateSubMenu", "Only small ships with a cockpit can be flown.", "Galaxy Mode");
+                buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "Select Ship - back to profile", "GameButton02", "OpenGalaxyCharacter", "Only small ships with a cockpit can be flown.", "none");
 
                 List<ShipType> flyable = GalaxyModeFunctions.GetFlyableShips();
 
                 if (flyable.Count == 0)
                 {
-                    buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "No flyable ships found", "ContentButton03", "ActivateSubMenu", "No smallship with cockpitPrefab found in ShipTypes.json.", "Galaxy Mode");
+                    buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "No flyable ships found", "ContentButton03", "OpenGalaxyCharacter", "No smallship with cockpitPrefab found in ShipTypes.json.", "none");
                 }
 
                 foreach (ShipType ship in flyable)
@@ -496,7 +556,7 @@ public static class MainMenuFunctions
                     buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, label, "ContentButton02", "SelectGalaxyShip", desc, ship.type);
                 }
 
-                buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "Back to Galaxy Mode", "ContentButton02", "ActivateSubMenu", "", "Galaxy Mode");
+                buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "Back to profile", "ContentButton02", "OpenGalaxyCharacter", "", "none");
 
                 RectTransform rt = subMenu.GetComponent<RectTransform>();
                 rt.sizeDelta = new Vector2(0, buttonDrop);
@@ -506,7 +566,7 @@ public static class MainMenuFunctions
             {
                 float buttonDrop = 20;
 
-                buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "Select Faction - then pick laser color", "GameButton02", "ActivateSubMenu", "Your allegiance in Galaxy Mode.", "Galaxy Ships");
+                buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "Select Faction - free choice, back to profile", "GameButton02", "OpenGalaxyCharacter", "Your side in Galaxy Mode. No longer tied to the ship.", "none");
 
                 List<Allegiance> factions = GalaxyModeFunctions.GetPlayableFactions();
 
@@ -516,7 +576,7 @@ public static class MainMenuFunctions
                     buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, label, "ContentButton02", "SelectGalaxyFaction", "Allegiance: " + faction.allegiance, faction.allegiance);
                 }
 
-                buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "Back to Galaxy Mode", "ContentButton02", "ActivateSubMenu", "", "Galaxy Mode");
+                buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "Back to profile", "ContentButton02", "OpenGalaxyCharacter", "", "none");
 
                 RectTransform rt = subMenu.GetComponent<RectTransform>();
                 rt.sizeDelta = new Vector2(0, buttonDrop);
@@ -526,7 +586,7 @@ public static class MainMenuFunctions
             {
                 float buttonDrop = 20;
 
-                buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "Select Laser Color - then pick start planet", "GameButton02", "ActivateSubMenu", "Faction: " + GalaxyModeFunctions.GetFactionDisplayName(GalaxyModeFunctions.SelectedFaction) + ".", "Galaxy Faction");
+                buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "Select Laser Color - back to profile", "GameButton02", "OpenGalaxyCharacter", "Faction: " + GalaxyModeFunctions.GetFactionDisplayName(GalaxyModeFunctions.SelectedFaction) + ".", "none");
 
                 foreach (string laserColor in GalaxyModeFunctions.LaserColors)
                 {
@@ -534,7 +594,7 @@ public static class MainMenuFunctions
                     buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, label, "ContentButton02", "SelectGalaxyLaser", "Laser color: " + laserColor, laserColor);
                 }
 
-                buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "Back to Galaxy Mode", "ContentButton02", "ActivateSubMenu", "", "Galaxy Mode");
+                buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "Back to profile", "ContentButton02", "OpenGalaxyCharacter", "", "none");
 
                 RectTransform rt = subMenu.GetComponent<RectTransform>();
                 rt.sizeDelta = new Vector2(0, buttonDrop);
@@ -544,7 +604,7 @@ public static class MainMenuFunctions
             {
                 float buttonDrop = 20;
 
-                buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "Galaxy Map - Select Start Planet", "GameButton02", "ActivateSubMenu", "Ship: " + GalaxyModeFunctions.SelectedShipType + ". Pick where to start.", "Galaxy Laser");
+                buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "Galaxy Map - Select Start Planet", "GameButton02", "OpenGalaxyCharacter", "Profile: " + GalaxyCharacterCreator.GetSummaryText(), "none");
 
                 List<StarSystem> systems = GalaxyModeFunctions.GetStartSystems();
 
@@ -554,7 +614,7 @@ public static class MainMenuFunctions
                     buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, system.Planet, "ContentButton02", "StartGalaxyMode", desc, system.Planet);
                 }
 
-                buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "Back to Galaxy Mode", "ContentButton02", "ActivateSubMenu", "", "Galaxy Mode");
+                buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "Back to profile", "ContentButton02", "OpenGalaxyCharacter", "", "none");
 
                 RectTransform rt = subMenu.GetComponent<RectTransform>();
                 rt.sizeDelta = new Vector2(0, buttonDrop);
@@ -818,6 +878,117 @@ public static class MainMenuFunctions
         return buttonDrop;
     }
 
+    // Campo editable para el nombre del piloto dentro de la ficha legacy.
+    // Se crea por código (sin tocar prefabs) con estilo MainMenu: fuente
+    // TIE-Wing blanca y fondo gris de botón (ver AGENTS.md).
+    public static void EnsureCharacterNameField(GameObject characterSubMenu)
+    {
+        if (characterSubMenu == null)
+        {
+            return;
+        }
+
+        GameObject existing = GameObject.Find("GalaxyCharacterNameField");
+
+        if (existing != null && existing.transform.IsChildOf(characterSubMenu.transform))
+        {
+            return;
+        }
+
+        if (existing != null)
+        {
+            UnityEngine.Object.Destroy(existing);
+        }
+
+        UnityEngine.UI.DefaultControls.Resources uiResources = new UnityEngine.UI.DefaultControls.Resources();
+        GameObject fieldGO = UnityEngine.UI.DefaultControls.CreateInputField(uiResources);
+
+        fieldGO.name = "GalaxyCharacterNameField";
+        fieldGO.transform.SetParent(characterSubMenu.transform, false);
+
+        RectTransform rt = fieldGO.GetComponent<RectTransform>();
+
+        if (rt != null)
+        {
+            rt.anchorMin = new Vector2(0, 1);
+            rt.anchorMax = new Vector2(0, 1);
+            rt.pivot = new Vector2(0, 1);
+            rt.anchoredPosition = new Vector2(20, -characterSubMenu.transform.childCount * 60f);
+            rt.sizeDelta = new Vector2(420, 34);
+            rt.localScale = new Vector3(1, 1, 1);
+        }
+
+        // Estilo MainMenu: mismo gris de botón y fuente TIE-Wing blanca.
+        UnityEngine.UI.Image bg = fieldGO.GetComponent<UnityEngine.UI.Image>();
+
+        if (bg != null)
+        {
+            bg.color = new Color(0.4716981f, 0.4657648f, 0.4657648f, 1f);
+        }
+
+        MainMenu mainMenu = GetMainMenu();
+        Font menuFont = mainMenu != null && mainMenu.MenuTitle != null
+            ? mainMenu.MenuTitle.font
+            : null;
+
+        UnityEngine.UI.InputField input = fieldGO.GetComponent<UnityEngine.UI.InputField>();
+
+        if (input != null)
+        {
+            input.text = GalaxyCharacterCreator.CharacterName;
+            input.characterLimit = 16;
+
+            if (input.textComponent != null)
+            {
+                input.textComponent.color = Color.white;
+                input.textComponent.fontSize = 14;
+
+                if (menuFont != null)
+                {
+                    input.textComponent.font = menuFont;
+                }
+            }
+
+            Text placeholder = input.placeholder as Text;
+
+            if (placeholder != null)
+            {
+                placeholder.color = new Color(1f, 1f, 1f, 0.6f);
+                placeholder.fontSize = 14;
+
+                if (menuFont != null)
+                {
+                    placeholder.font = menuFont;
+                }
+            }
+
+            input.onEndEdit.AddListener((string value) =>
+            {
+                GalaxyModeFunctions.SetGalaxyCharacterName(value);
+                OutputMenuMessage("Name: " + GalaxyCharacterCreator.CharacterName);
+            });
+        }
+
+        RectTransform menuRT = characterSubMenu.GetComponent<RectTransform>();
+
+        if (menuRT != null && rt != null)
+        {
+            float needed = -rt.anchoredPosition.y + 60f;
+
+            if (menuRT.sizeDelta.y < needed)
+            {
+                menuRT.sizeDelta = new Vector2(0, needed);
+
+                RectTransform parentRT = characterSubMenu.GetComponentInParent<RectTransform>();
+
+                if (parentRT != null)
+                {
+                    parentRT.sizeDelta = new Vector2(0, menuRT.sizeDelta.y);
+                }
+            }
+        }
+    }
+
     //This adds a button for each mission avaible in the folder
     public static void CreateMissionButtons(MainMenu mainMenu, string[] missions, string subMenuName, string[] functions, string campaignName, string campaignDescription, string date)
     {
@@ -916,26 +1087,27 @@ public static class MainMenuFunctions
             return;
         }
 
+        // Pantalla dedicada por delante: Escape la cierra antes de navegar.
+        if (GalaxyModeScreen.IsOpen)
+        {
+            GalaxyModeScreen.Close();
+            return;
+        }
+
         // Custom Galaxy Mode hierarchy (code-created, not in Menu.json).
-        if (mainMenu.activeMenu == "Galaxy Map")
+        // Toda la ficha cuelga de "Galaxy Character" (panel único).
+        if (mainMenu.activeMenu == "Galaxy Map"
+            || mainMenu.activeMenu == "Galaxy Ships"
+            || mainMenu.activeMenu == "Galaxy Faction"
+            || mainMenu.activeMenu == "Galaxy Laser"
+            || mainMenu.activeMenu == "Galaxy Species"
+            || mainMenu.activeMenu == "Galaxy Profession")
         {
-            ActivateSubMenu("Galaxy Laser");
+            GalaxyModeFunctions.OpenGalaxyCharacter();
             return;
         }
 
-        if (mainMenu.activeMenu == "Galaxy Laser")
-        {
-            ActivateSubMenu("Galaxy Faction");
-            return;
-        }
-
-        if (mainMenu.activeMenu == "Galaxy Faction")
-        {
-            ActivateSubMenu("Galaxy Ships");
-            return;
-        }
-
-        if (mainMenu.activeMenu == "Galaxy Ships")
+        if (mainMenu.activeMenu == "Galaxy Character")
         {
             ActivateSubMenu("Galaxy Mode");
             return;

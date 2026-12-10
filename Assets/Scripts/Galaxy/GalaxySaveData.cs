@@ -33,13 +33,16 @@ public class GalaxyVehicleEntry
 [Serializable]
 public class GalaxySaveData
 {
-    public int version = 1;
+    public int version = 2;
     public string savedAt = "";
     public string planet = "Tatooine";
 
     public string shipType = "xwing";
     public string faction = "rebel";
     public string laserColor = "red";
+    public string characterName = "Rookie";
+    public string species = "human";
+    public string profession = "pilot";
     public Vector3 shipPosition;
     public Vector3 shipRotation;
     public bool shipLanded = true;
@@ -57,16 +60,55 @@ public class GalaxySaveData
 
     public float timeOfDay = -1f;
     public int weatherSeed;
+
+    // M01 RPG section (opaque to Galaxy): JSON snapshot owned by the RPG
+    // layer (RPGSaveManager provider/consumer). Plain string so the
+    // Galaxy -> RPG type dependency stays at zero (see ARCHITECTURE.md).
+    public string rpgJson = "";
 }
 
 public static class GalaxySaveManager
 {
-    public const int CurrentVersion = 1;
-    public const string FileName = "galaxy_save.json";
+    public const int CurrentVersion = 2;
+
+    // M01 slots: 3 manual + auto. The legacy single file imports once to slot 1.
+    public const string Slot1 = "slot1";
+    public const string Slot2 = "slot2";
+    public const string Slot3 = "slot3";
+    public const string AutoSlot = "auto";
+    public const string LegacyFileName = "galaxy_save.json";
+
+    public static string CurrentSlot = Slot1;
+
+    // RPG section hooks (RPGSaveManager installs both at bootstrap).
+    // Delegates, not type references: Galaxy never names an RPG type.
+    public static Func<string> RpgSnapshotProvider;
+    public static Action<string> RpgSnapshotConsumer;
+
+    public static string FileNameForSlot(string slot)
+    {
+        if (slot == AutoSlot)
+            return "galaxy_save_auto.json";
+        if (slot == Slot2)
+            return "galaxy_save_slot2.json";
+        if (slot == Slot3)
+            return "galaxy_save_slot3.json";
+        return "galaxy_save_slot1.json";
+    }
+
+    public static string SavePathFor(string slot)
+    {
+        return Path.Combine(Application.persistentDataPath, FileNameForSlot(slot));
+    }
+
+    public static string LegacyPath
+    {
+        get { return Path.Combine(Application.persistentDataPath, LegacyFileName); }
+    }
 
     public static string SavePath
     {
-        get { return Path.Combine(Application.persistentDataPath, FileName); }
+        get { return SavePathFor(CurrentSlot); }
     }
 
     private static GalaxySaveData pendingApply;
@@ -79,7 +121,15 @@ public static class GalaxySaveManager
 
     // Captures the current Galaxy Mode state. Call from the pause/menu save
     // hook, on hyperspace jump, and (cheap autosave) when landing on foot.
+    // M01: writes the current manual slot (F5 behavior unchanged).
     public static bool Save()
+    {
+        return SaveToSlot(CurrentSlot);
+    }
+
+    // M01: slot write. The RPG snapshot is pulled through the provider hook
+    // (installed by RPGSaveManager); without the RPG layer it stays empty.
+    public static bool SaveToSlot(string slot)
     {
         try
         {
@@ -89,38 +139,71 @@ public static class GalaxySaveManager
 
             data.version = CurrentVersion;
             data.savedAt = DateTime.UtcNow.ToString("o");
-            File.WriteAllText(SavePath, JsonUtility.ToJson(data, true));
+            try
+            {
+                if (RpgSnapshotProvider != null)
+                    data.rpgJson = RpgSnapshotProvider() ?? "";
+            }
+            catch (Exception) { }
+
+            File.WriteAllText(SavePathFor(slot), JsonUtility.ToJson(data, true));
             return true;
         }
         catch (Exception e)
         {
-            Debug.LogWarning("[GalaxySave] No se pudo guardar: " + e.Message);
+            Debug.LogWarning("[GalaxySave] Could not store: " + e.Message);
             return false;
         }
     }
 
     public static GalaxySaveData LoadData()
     {
+        return LoadFromSlot(CurrentSlot);
+    }
+
+    // M01: slot read with v1 -> v2 migration and one-time legacy import.
+    public static GalaxySaveData LoadFromSlot(string slot)
+    {
         try
         {
-            if (HasSave() == false)
-                return null;
-            return JsonUtility.FromJson<GalaxySaveData>(File.ReadAllText(SavePath));
+            string path = SavePathFor(slot);
+            if (File.Exists(path) == false)
+            {
+                if (slot == Slot1)
+                    TryImportLegacyToSlot1();
+                if (File.Exists(path) == false)
+                    return null;
+            }
+
+            GalaxySaveData data = JsonUtility.FromJson<GalaxySaveData>(File.ReadAllText(path));
+            if (data != null && data.version < CurrentVersion)
+            {
+                data.version = CurrentVersion;
+                if (data.rpgJson == null)
+                    data.rpgJson = "";
+            }
+            return data;
         }
         catch (Exception e)
         {
-            Debug.LogWarning("[GalaxySave] Save corrupto o ilegible: " + e.Message);
+            Debug.LogWarning("[GalaxySave] Corrupt or unreadable save: " + e.Message);
             return null;
         }
     }
 
     public static bool Delete()
     {
+        return DeleteSlot(CurrentSlot);
+    }
+
+    public static bool DeleteSlot(string slot)
+    {
         try
         {
-            if (HasSave() == false)
+            string path = SavePathFor(slot);
+            if (File.Exists(path) == false)
                 return true;
-            File.Delete(SavePath);
+            File.Delete(path);
             return true;
         }
         catch (Exception)
@@ -129,18 +212,67 @@ public static class GalaxySaveManager
         }
     }
 
+    public static bool HasSlot(string slot)
+    {
+        try { return File.Exists(SavePathFor(slot)); }
+        catch (Exception) { return false; }
+    }
+
+    public static bool HasAnySave()
+    {
+        return HasSlot(Slot1) || HasSlot(Slot2) || HasSlot(Slot3) || HasSlot(AutoSlot) || HasLegacy();
+    }
+
+    public static bool HasLegacy()
+    {
+        try { return File.Exists(LegacyPath); }
+        catch (Exception) { return false; }
+    }
+
+    // One-time import: legacy v1 single file becomes slot 1 (v2). The legacy
+    // file is left in place so no player data is ever deleted by migration.
+    public static bool TryImportLegacyToSlot1()
+    {
+        try
+        {
+            if (HasSlot(Slot1) || HasLegacy() == false)
+                return false;
+
+            GalaxySaveData data = JsonUtility.FromJson<GalaxySaveData>(File.ReadAllText(LegacyPath));
+            if (data == null)
+                return false;
+
+            data.version = CurrentVersion;
+            if (data.rpgJson == null)
+                data.rpgJson = "";
+            if (string.IsNullOrEmpty(data.savedAt))
+                data.savedAt = DateTime.UtcNow.ToString("o");
+            File.WriteAllText(SavePathFor(Slot1), JsonUtility.ToJson(data, true));
+            Debug.Log("[GalaxySave] Legacy sandbox save imported to Slot 1.");
+            return true;
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("[GalaxySave] Legacy import failed: " + e.Message);
+            return false;
+        }
+    }
+
     // Menu entry: "Continuar Galaxia (sandbox)". Restores ship/faction/laser
     // selection, launches the normal Galaxy Mode flow for the saved planet,
     // then teleports ship/character and restores ammo/POIs/vehicles once the
     // planet entry finishes (async, via the applier below).
-    public static void ContinueGalaxyMode()
+    public static void ContinueGalaxyMode(string slot = null)
     {
-        GalaxySaveData data = LoadData();
+        if (string.IsNullOrEmpty(slot) == false)
+            CurrentSlot = slot;
+
+        GalaxySaveData data = LoadFromSlot(CurrentSlot);
 
         if (data == null)
         {
-            try { HudFunctions.AddToMissionLog("Sin partida sandbox guardada."); }
-            catch (Exception) { Debug.Log("[GalaxySave] Sin partida sandbox guardada."); }
+            try { HudFunctions.AddToMissionLog("No sandbox save found."); }
+            catch (Exception) { Debug.Log("[GalaxySave] No sandbox save found."); }
             return;
         }
 
@@ -148,6 +280,19 @@ public static class GalaxySaveManager
         GalaxyModeFunctions.SelectedStartPlanet = string.IsNullOrEmpty(data.planet) ? "Tatooine" : data.planet;
         GalaxyModeFunctions.SelectedFaction = string.IsNullOrEmpty(data.faction) ? "rebel" : data.faction;
         GalaxyModeFunctions.SelectedLaserColor = string.IsNullOrEmpty(data.laserColor) ? "red" : data.laserColor;
+        GalaxyCharacterCreator.CharacterName = string.IsNullOrEmpty(data.characterName) ? "Rookie" : data.characterName;
+        GalaxyCharacterCreator.SelectedSpeciesId = string.IsNullOrEmpty(data.species) ? "human" : data.species;
+        GalaxyCharacterCreator.SelectedProfessionId = string.IsNullOrEmpty(data.profession) ? "pilot" : data.profession;
+        GroundCharacterController.SelectPilotPrefab(GalaxyCharacterCreator.GetPilotPrefabResource());
+
+        // M01: apply the RPG section immediately (profile is scene-independent;
+        // world transform restore still waits in the applier below).
+        try
+        {
+            if (RpgSnapshotConsumer != null)
+                RpgSnapshotConsumer(data.rpgJson ?? "");
+        }
+        catch (Exception) { }
 
         pendingApply = data;
         GalaxyModeFunctions.StartGalaxyMode(pendingApply.planet);
@@ -167,6 +312,9 @@ public static class GalaxySaveManager
         data.shipType = GalaxyModeFunctions.SelectedShipType;
         data.faction = GalaxyModeFunctions.SelectedFaction;
         data.laserColor = GalaxyModeFunctions.SelectedLaserColor;
+        data.characterName = GalaxyCharacterCreator.CharacterName;
+        data.species = GalaxyCharacterCreator.SelectedSpeciesId;
+        data.profession = GalaxyCharacterCreator.SelectedProfessionId;
         data.shipPosition = scene.mainShip.transform.position;
         data.shipRotation = scene.mainShip.transform.eulerAngles;
         data.shipLanded = GalaxyPlanetEntry.IsLanded;
@@ -264,7 +412,7 @@ public static class GalaxySaveManager
                 yield return null;
             }
 
-            Debug.LogWarning("[GalaxySave] Timeout esperando el planeta para aplicar el save.");
+            Debug.LogWarning("[GalaxySave] Timeout waiting for the planet to apply the save.");
             pendingApply = null;
         }
 
@@ -311,7 +459,7 @@ public static class GalaxySaveManager
             if (FootWeaponCombat.Instance != null)
                 FootWeaponCombat.Instance.ImportAmmo(data.equippedWeapon, data.weapons, data.unlockedWeapons);
 
-            try { HudFunctions.AddToMissionLog("Partida sandbox cargada (" + data.savedAt + ")."); }
+            try { HudFunctions.AddToMissionLog("Sandbox save loaded (" + data.savedAt + ")."); }
             catch (Exception) { }
         }
     }

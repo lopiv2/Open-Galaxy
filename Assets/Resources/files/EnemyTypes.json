@@ -1,0 +1,22 @@
+{
+  "enemyTypesData": [
+    {
+      "type": "tusken_raider",
+      "displayName": "Tusken Raider",
+      "prefab": "TuskenRaider",
+      "maxHP": 60,
+      "shield": 0,
+      "armor": 0.0,
+      "speed": 3.0,
+      "damage": 12,
+      "attackRange": 1.2,
+      "attackCooldown": 3.5,
+      "aggroRange": 60.0,
+      "leashRange": 150.0,
+      "xpReward": 40,
+      "scale": 1.0,
+      "stanceRange": 8.0,
+      "strikeDelay": 0.45
+    }
+  ]
+}

@@ -474,6 +474,24 @@ public static class DamageSystemFunctions
                 ExplosionType_Immediate_SmallShip(damageSystem);
                 damageSystem.exploded = true;
             }
+
+            // M01 RPG hook: kill XP, only when the victim was fighting the
+            // player (its target is the player's ship). Filters out ambient
+            // AI-vs-AI battles with no damage-pipeline surgery; precise
+            // last-hit attribution is an M03 follow-up.
+            try
+            {
+                Ship victim = damageSystem != null ? damageSystem.ship : null;
+                Scene playerScene = SceneFunctions.GetScene();
+                if (victim != null && victim.isAI && playerScene != null && playerScene.mainShip != null
+                    && victim.targetingSystem != null && victim.targetingSystem.target == playerScene.mainShip)
+                {
+                    RPGEventBus.Emit("ship_killed",
+                        (string.IsNullOrEmpty(victim.shipClass) ? "fighter" : victim.shipClass)
+                        + "|" + (string.IsNullOrEmpty(victim.type) ? "unknown" : victim.type));
+                }
+            }
+            catch (System.Exception) { }
         }
     }
 

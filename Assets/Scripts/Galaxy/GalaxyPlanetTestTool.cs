@@ -134,7 +134,7 @@ public static class GalaxyPlanetTestTool
 
             if (GalaxyPlanetEntry.IsOnPlanet == false)
             {
-                Debug.LogWarning("[PlanetTest] Foot test: no se entró en " + TestPlanet);
+                Debug.LogWarning("[PlanetTest] Foot test: did not enter " + TestPlanet);
                 yield break;
             }
 
@@ -215,7 +215,7 @@ public static class GalaxyPlanetTestTool
 
             if (landing.LandedState == false)
             {
-                Debug.LogWarning("[PlanetTest] Foot test: el aterrizaje no terminó.");
+                Debug.LogWarning("[PlanetTest] Foot test: landing did not finish.");
                 yield break;
             }
 

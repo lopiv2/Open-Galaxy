@@ -42,33 +42,57 @@
     },
     {
       "ParentMenu": "Tools",
-      "Name": "Test A-Wing en Tatooine (planeta)",
-      "Description": "Directo a Tatooine con A-Wing, sin mapa ni vuelo previo",
+      "Name": "Test A-Wing on Tatooine (planet)",
+      "Description": "Straight to Tatooine with an A-Wing, no map or prior flight",
       "Function": "TestAwingTatooine",
       "Type": "ContentButton01",
       "Variable": "none"
     },
     {
       "ParentMenu": "Tools",
-      "Name": "Test a pie en Tatooine (aterrizado)",
-      "Description": "Nave aterrizada y personaje a pie directo, para probar el modo caminar",
+      "Name": "Test on foot on Tatooine (landed)",
+      "Description": "Landed ship with character on foot right away, to test walking mode",
       "Function": "TestOnFootTatooine",
       "Type": "ContentButton01",
       "Variable": "none"
     },
     {
       "ParentMenu": "Tools",
-      "Name": "Test combate: X-Wing vs caza estatico",
-      "Description": "X-Wing contra un caza enemigo quieto delante de ti, sin pasar por el mapa de la galaxia",
+      "Name": "Combat test: X-Wing vs static fighter",
+      "Description": "X-Wing against a static enemy fighter ahead of you, no galaxy map",
       "Function": "TestFighterCombat",
       "Type": "ContentButton01",
       "Variable": "none"
     },
     {
       "ParentMenu": "Tools",
-      "Name": "Test combate: X-Wing vs nave capital estatica",
-      "Description": "X-Wing contra una nave capital quieta con torretas, para probar escudos, dano y torretas",
+      "Name": "Combat test: X-Wing vs static capital ship",
+      "Description": "X-Wing against a static capital ship with turrets, to test shields, damage and turrets",
       "Function": "TestCapitalCombat",
+      "Type": "ContentButton01",
+      "Variable": "none"
+    },
+    {
+      "ParentMenu": "Tools",
+      "Name": "Combat test: foot arena (tusken)",
+      "Description": "Walled arena with floor, no planet: walk, shoot, melee and animations test",
+      "Function": "TestFootArena",
+      "Type": "ContentButton01",
+      "Variable": "none"
+    },
+    {
+      "ParentMenu": "Tools",
+      "Name": "Close foot arena",
+      "Description": "Tears down the combat arena and restores the menu state",
+      "Function": "CloseFootArena",
+      "Type": "ContentButton01",
+      "Variable": "none"
+    },
+    {
+      "ParentMenu": "Tools",
+      "Name": "Spawn tusken (arena)",
+      "Description": "Spawns another tusken in front of you in the combat arena",
+      "Function": "SpawnArenaTusken",
       "Type": "ContentButton01",
       "Variable": "none"
     },

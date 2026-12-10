@@ -1,0 +1,72 @@
+{
+  "itemTypesData": [
+    {
+      "type": "medkit",
+      "displayName": "Medkit",
+      "description": "Basic field medic pack. Restores health when used (use action arrives in M03).",
+      "category": "consumable",
+      "maxStack": 10,
+      "basePrice": 50
+    },
+    {
+      "type": "water_ration",
+      "displayName": "Water Ration",
+      "description": "Sealed water ration, standard planetary survival stock.",
+      "category": "consumable",
+      "maxStack": 20,
+      "basePrice": 10
+    },
+    {
+      "type": "power_cell",
+      "displayName": "Power Cell",
+      "description": "Standard energy cell. Powers tools, weapons and field equipment.",
+      "category": "resource",
+      "maxStack": 25,
+      "basePrice": 30
+    },
+    {
+      "type": "scrap_metal",
+      "displayName": "Scrap Metal",
+      "description": "Salvaged hull fragments. Raw crafting and repair material.",
+      "category": "material",
+      "maxStack": 50,
+      "basePrice": 5
+    },
+    {
+      "type": "bantha_hide",
+      "displayName": "Bantha Hide",
+      "description": "Tatooine bantha hide, valued by leather traders.",
+      "category": "material",
+      "maxStack": 20,
+      "basePrice": 25
+    },
+    {
+      "type": "flight_jacket",
+      "displayName": "Flight Jacket",
+      "description": "Light pilot jacket with spare-pocket plating. Minor protection.",
+      "category": "armor",
+      "maxStack": 1,
+      "basePrice": 80,
+      "protection": 0.15,
+      "shieldBonus": 0
+    },
+    {
+      "type": "plastoid_vest",
+      "displayName": "Plastoid Vest",
+      "description": "Military-grade plastoid torso plate. Solid protection.",
+      "category": "armor",
+      "maxStack": 1,
+      "basePrice": 150,
+      "protection": 0.35,
+      "shieldBonus": 25
+    },
+    {
+      "type": "data_spike",
+      "displayName": "Data Spike",
+      "description": "Encrypted slicing spike. Quest and infiltration use (M05+).",
+      "category": "quest",
+      "maxStack": 5,
+      "basePrice": 200
+    }
+  ]
+}

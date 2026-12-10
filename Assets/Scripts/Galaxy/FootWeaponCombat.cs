@@ -157,7 +157,7 @@ public class FootWeaponCombat : MonoBehaviour
                     if (GalaxySaveManager.Save())
                         Log("Partida sandbox guardada.");
                     else
-                        Log("No se pudo guardar la partida sandbox.");
+                        Log("Could not store the sandbox save.");
                 }
             }
         }
@@ -233,6 +233,35 @@ public class FootWeaponCombat : MonoBehaviour
         if (toggle)
             ToggleDraw(walker);
 
+        // M03: weapon switching works holstered too (draw shows the new one).
+        // Wheel cycles, digits select directly, gamepad D-pad left/right cycles.
+        try
+        {
+            float wheel = Mouse.current != null ? Mouse.current.scroll.ReadValue().y : 0f;
+            if (Mathf.Abs(wheel) > 0.01f)
+                CycleWeapon(wheel > 0f ? 1 : -1);
+
+            if (keyboard != null)
+            {
+                if (keyboard.digit1Key.wasPressedThisFrame) SelectWeaponByIndex(0);
+                if (keyboard.digit2Key.wasPressedThisFrame) SelectWeaponByIndex(1);
+                if (keyboard.digit3Key.wasPressedThisFrame) SelectWeaponByIndex(2);
+                if (keyboard.digit4Key.wasPressedThisFrame) SelectWeaponByIndex(3);
+                if (keyboard.digit5Key.wasPressedThisFrame) SelectWeaponByIndex(4);
+            }
+
+            if (pad != null)
+            {
+                if (pad.dpad.left.wasPressedThisFrame) CycleWeapon(-1);
+                if (pad.dpad.right.wasPressedThisFrame) CycleWeapon(1);
+            }
+        }
+        catch (System.Exception) { }
+
+        // M03b: fists (holstered only; V / gamepad East).
+        try { PlayerMelee.HandleInput(walker); }
+        catch (System.Exception) { }
+
         if (armed == false || drawing || reloading)
             return;
 
@@ -248,6 +277,79 @@ public class FootWeaponCombat : MonoBehaviour
         Fire(walker);
     }
 
+    // M03: public weapon switching. Deterministic alphabetical order over
+    // the unlocked set so the wheel never surprises. Hole-safe: unknown or
+    // locked ids are rejected, never equipped.
+    public bool EquipWeapon(string weaponId)
+    {
+        if (string.IsNullOrEmpty(weaponId) || drawing || reloading)
+            return false;
+
+        string key = weaponId.Trim().ToLowerInvariant();
+
+        if (catalog.ContainsKey(key) == false)
+            return false;
+
+        bool owned = false;
+        foreach (string id in unlocked)
+        {
+            if (id != null && id.Trim().ToLowerInvariant() == key)
+            {
+                owned = true;
+                break;
+            }
+        }
+
+        if (owned == false)
+            return false;
+
+        if (equippedId != null && equippedId.Trim().ToLowerInvariant() == key)
+            return true;
+
+        ImportAmmo(key, ExportAmmo(), ExportUnlocked());
+        return true;
+    }
+
+    public void CycleWeapon(int direction)
+    {
+        try
+        {
+            List<string> order = new List<string>(unlocked);
+            order.Sort(System.StringComparer.Ordinal);
+
+            if (order.Count < 2)
+                return;
+
+            string current = equippedId != null ? equippedId.Trim().ToLowerInvariant() : "";
+            int index = 0;
+            for (int i = 0; i < order.Count; i++)
+            {
+                if (order[i] != null && order[i].Trim().ToLowerInvariant() == current)
+                {
+                    index = i;
+                    break;
+                }
+            }
+
+            index = (index + (direction >= 0 ? 1 : -1) + order.Count) % order.Count;
+            EquipWeapon(order[index]);
+        }
+        catch (System.Exception) { }
+    }
+
+    public void SelectWeaponByIndex(int index)
+    {
+        try
+        {
+            List<string> order = new List<string>(unlocked);
+            order.Sort(System.StringComparer.Ordinal);
+
+            if (index >= 0 && index < order.Count)
+                EquipWeapon(order[index]);
+        }
+        catch (System.Exception) { }
+    }
+
     private void ToggleDraw(GroundCharacterController walker, bool instant = false)
     {
         if (drawing || reloading)
@@ -260,7 +362,7 @@ public class FootWeaponCombat : MonoBehaviour
         {
             if (def == null)
             {
-                Log("Sin arma equipada.");
+                Log("No weapon equipped.");
                 return;
             }
 
@@ -502,6 +604,20 @@ public class FootWeaponCombat : MonoBehaviour
         Collider aimCollider;
         GetCenterAim(walker, def.range > 0f ? def.range : aimDistance,
             out aimPoint, out aimNormal, out aimCollider);
+
+        // M03: enemy hits. The center ray already returns any collider, so a
+        // hostile is one parent lookup away (no bolt-pipeline changes).
+        if (aimCollider != null)
+        {
+            try
+            {
+                FootEnemy enemy = aimCollider.GetComponentInParent<FootEnemy>();
+                if (enemy != null && enemy.dead == false)
+                    enemy.TakeDamage(CombatCalc.EnemyDamageAfterArmor(def.damage, enemy.Armor), aimPoint,
+                        false, def.damage >= 20f);
+            }
+            catch (System.Exception) { }
+        }
 
         Vector3 from = muzzle != null ? muzzle.position : MuzzleFallback(walker);
         Vector3 dir = aimPoint - from;

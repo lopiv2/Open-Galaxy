@@ -1,0 +1,99 @@
+{
+  "professionTypesData": [
+    {
+      "type": "pilot",
+      "displayName": "Pilot",
+      "description": "Dogfighting ace. Lives in the cockpit.",
+      "shipSpeedMultiplier": 1.1,
+      "footWalkMultiplier": 1.0,
+      "footRunMultiplier": 1.0,
+      "attrStrength": 0,
+      "attrEndurance": 0,
+      "attrAgility": 0,
+      "attrPerception": 1,
+      "attrIntelligence": 0,
+      "attrCharisma": 0,
+      "attrTechnique": 1,
+      "bonusText": "Ship +10% top speed.",
+      "startingCredits": 100,
+      "startingItems": [
+        { "itemId": "medkit", "count": 1 },
+        { "itemId": "water_ration", "count": 2 }
+      ],
+      "startingWeapons": ["dh17_blaster", "dl44_heavy"],
+      "startingArmor": "",
+      "startingStanding": []
+    },
+    {
+      "type": "commando",
+      "displayName": "Commando",
+      "description": "Elite infantry. Runs and endures on foot.",
+      "shipSpeedMultiplier": 1.0,
+      "footWalkMultiplier": 1.0,
+      "footRunMultiplier": 1.15,
+      "attrStrength": 1,
+      "attrEndurance": 1,
+      "attrAgility": 0,
+      "attrPerception": 0,
+      "attrIntelligence": 0,
+      "attrCharisma": 0,
+      "attrTechnique": 0,
+      "bonusText": "+15% on-foot run.",
+      "startingCredits": 50,
+      "startingItems": [
+        { "itemId": "medkit", "count": 2 }
+      ],
+      "startingWeapons": ["dh17_blaster", "dl44_heavy"],
+      "startingArmor": "plastoid_vest",
+      "startingStanding": []
+    },
+    {
+      "type": "smuggler",
+      "displayName": "Smuggler",
+      "description": "Fast on foot and elusive on the ground.",
+      "shipSpeedMultiplier": 1.0,
+      "footWalkMultiplier": 1.1,
+      "footRunMultiplier": 1.1,
+      "attrStrength": 0,
+      "attrEndurance": 0,
+      "attrAgility": 1,
+      "attrPerception": 0,
+      "attrIntelligence": 0,
+      "attrCharisma": 1,
+      "attrTechnique": 0,
+      "bonusText": "+10% on-foot walk and run.",
+      "startingCredits": 150,
+      "startingItems": [
+        { "itemId": "data_spike", "count": 1 },
+        { "itemId": "power_cell", "count": 2 }
+      ],
+      "startingWeapons": ["dh17_blaster", "dl44_heavy"],
+      "startingArmor": "flight_jacket",
+      "startingStanding": []
+    },
+    {
+      "type": "engineer",
+      "displayName": "Engineer",
+      "description": "Versatile: tunes the ship and trots without tiring.",
+      "shipSpeedMultiplier": 1.05,
+      "footWalkMultiplier": 1.0,
+      "footRunMultiplier": 1.05,
+      "attrStrength": 0,
+      "attrEndurance": 0,
+      "attrAgility": 0,
+      "attrPerception": 0,
+      "attrIntelligence": 1,
+      "attrCharisma": 0,
+      "attrTechnique": 1,
+      "bonusText": "Ship +5%, run +5%.",
+      "startingCredits": 100,
+      "startingItems": [
+        { "itemId": "power_cell", "count": 3 },
+        { "itemId": "scrap_metal", "count": 4 }
+      ],
+      "startingWeapons": ["dh17_blaster", "dl44_heavy"],
+      "startingArmor": "",
+      "startingStanding": []
+    }
+  ]
+}

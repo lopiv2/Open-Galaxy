@@ -47,13 +47,16 @@ public class GroundCharacterController : MonoBehaviour
     public float groundOffset = 0.0f;
 
     [Header("Animator")]
-    [Tooltip("Shared controller applied when a pilot prefab has no Animator Controller assigned. Add future states/parameters here.")]
-    public string pilotControllerResource = "animations/PilotLocomotion";
+    [Tooltip("Every character prefab must carry its own Animator Controller (see M03c: single home in Data/.../animations). A missing controller is a hard authoring error, never silently patched.")]
 
     [Header("Movement")]
     public float walkSpeed = 1.5f;
     public float runSpeed = 5f;
     public float rotationSpeed = 12f;
+
+    [Header("Jump (M03)")]
+    public float jumpSpeed = 4.5f;
+    public float gravity = 12f;
 
     [Header("Pilotable vehicle")]
     public float vehicleCameraDistance = 6.5f;
@@ -92,6 +95,8 @@ public class GroundCharacterController : MonoBehaviour
     private AudioSource mutedEngine;
     private GroundFootprints footprints;
     private CharacterController body;
+    private float verticalVelocity;
+    private bool airborne;
     private float engineVolumeBefore;
     private Vector3 cameraLocalPosition;
     private Quaternion cameraLocalRotation;
@@ -103,6 +108,7 @@ public class GroundCharacterController : MonoBehaviour
     private bool cameraSnap;
     private PilotableVehicle currentVehicle;
     private Transform driverSeat;
+    private Scene testSceneOverride;
     private int landingResumeFrames;
     private float cameraYaw;
     private float cameraPitch = 12f;
@@ -122,6 +128,24 @@ public class GroundCharacterController : MonoBehaviour
     {
         TryEnterFootMode();
         return active;
+    }
+
+    // Test arena hook: avoid SceneFunctions.GetScene(), which can return a
+    // stale scene stub when multiple Scene components exist during setup.
+    public bool EnterFootModeForTest(Scene testScene)
+    {
+        testSceneOverride = testScene;
+        TryEnterFootMode();
+
+        if (active == false)
+            testSceneOverride = null;
+
+        return active;
+    }
+
+    private Scene GetCurrentScene()
+    {
+        return testSceneOverride != null ? testSceneOverride : SceneFunctions.GetScene();
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -277,7 +301,7 @@ public class GroundCharacterController : MonoBehaviour
             return;
         }
 
-        Scene scene = SceneFunctions.GetScene();
+        Scene scene = GetCurrentScene();
 
         if (GalaxyPlanetEntry.IsOnPlanet == false || scene == null || scene.mainShip == null)
         {
@@ -320,7 +344,7 @@ public class GroundCharacterController : MonoBehaviour
             return;
         }
 
-        Scene scene = SceneFunctions.GetScene();
+        Scene scene = GetCurrentScene();
 
         if (scene == null || scene.mainShip == null)
         {
@@ -375,23 +399,12 @@ public class GroundCharacterController : MonoBehaviour
 
         animator = character.GetComponent<Animator>();
 
-        // Any future pilot prefab inherits the shared state machine even if
-        // its Animator was left empty. New animations only need to be added
-        // once to this controller to be available to every character.
+        // M03c: every character prefab carries its own controller (single
+        // home: Data/.../readyrooms/characters/animations). A missing
+        // controller is an authoring error - surface it, never T-pose.
         if (animator != null && animator.runtimeAnimatorController == null)
         {
-            RuntimeAnimatorController sharedController =
-                Resources.Load<RuntimeAnimatorController>(pilotControllerResource);
-
-            if (sharedController != null)
-            {
-                animator.runtimeAnimatorController = sharedController;
-                animator.Rebind();
-            }
-            else
-            {
-                Log("Could not load the pilot animator controller.");
-            }
+            Log("Character prefab '" + character.name + "' has no Animator Controller assigned.");
         }
 
         body = character.GetComponent<CharacterController>();
@@ -499,7 +512,7 @@ public class GroundCharacterController : MonoBehaviour
         }
 
         Vector3 position = character.transform.position;
-        Scene scene = SceneFunctions.GetScene();
+        Scene scene = GetCurrentScene();
         SoftLanding landing = disabledLanding;
 
         if (landing == null && scene != null && scene.mainShip != null)
@@ -566,7 +579,7 @@ public class GroundCharacterController : MonoBehaviour
         cameraPitch = 10f;
         cameraSnap = true;
 
-        Log("Pilotando " + vehicle.displayName + ": WASD para conducir, Shift para acelerar, Space para frenar, C para bajar.");
+        Log("Driving " + vehicle.displayName + ": WASD to drive, Shift to boost, Space to brake, C to get off.");
     }
 
     private void ExitVehicle()
@@ -615,7 +628,7 @@ public class GroundCharacterController : MonoBehaviour
             cameraSnap = true;
         }
 
-        Log("Has bajado del " + vehicle.displayName + ".");
+        Log("Got off the " + vehicle.displayName + ".");
     }
 
     // Chase camera used while piloting a ground vehicle. OGCamera stays
@@ -676,7 +689,8 @@ public class GroundCharacterController : MonoBehaviour
         cameraTransformHere.rotation = Quaternion.LookRotation(focus - cameraTransformHere.position, Vector3.up);
     }
 
-    private void ExitFootMode()
+    // M03: public for death respawn (FootVitals.RespawnAtShip).
+    public void ExitFootMode()
     {
         if (active == false)
         {
@@ -689,6 +703,7 @@ public class GroundCharacterController : MonoBehaviour
         }
 
         active = false;
+        testSceneOverride = null;
 
         if (character != null)
         {
@@ -874,15 +889,32 @@ public class GroundCharacterController : MonoBehaviour
 
         Vector3 localMove = new Vector3(horizontal, 0f, vertical);
         float input = Mathf.Clamp01(localMove.magnitude);
-        bool running = keyboard.leftShiftKey.isPressed == true || keyboard.rightShiftKey.isPressed == true;
-
         bool isMoving = input > 0.01f;
+
+        // M03: sprint needs stamina (FootVitals gates + drains; exhausted
+        // forces a walk until stamina recovers).
+        bool wantRun = keyboard.leftShiftKey.isPressed == true || keyboard.rightShiftKey.isPressed == true;
+        bool running = false;
+
+        try
+        {
+            running = wantRun && isMoving && FootVitals.CanSprint();
+            FootVitals.NotifySprinting(running && isMoving, Time.deltaTime);
+        }
+        catch (System.Exception)
+        {
+            running = wantRun;
+        }
+
         Vector3 moveForward = character.transform.forward;
 
         if (isMoving)
         {
             Vector3 worldMove = Quaternion.Euler(0f, cameraYaw, 0f) * localMove.normalized;
             float speed = running == true ? runSpeed : walkSpeed;
+
+            try { speed *= GalaxyCharacterCreator.GetFootSpeedMultiplier(running); }
+            catch (System.Exception) { }
 
             if (body != null && body.enabled)
             {
@@ -902,7 +934,69 @@ public class GroundCharacterController : MonoBehaviour
                 targetRotation,
                 rotationSpeed * 100f * Time.deltaTime);
 
-            StickToGround();
+            // M03 jump: Space / gamepad South, stamina-gated. While airborne
+            // StickToGround is suspended and gravity applies instead.
+            bool jumpPressed = (keyboard != null && keyboard.spaceKey.wasPressedThisFrame)
+                || (gamepad != null && gamepad.buttonSouth.wasPressedThisFrame);
+
+            if (jumpPressed && airborne == false)
+            {
+                bool jumped = true;
+
+                try { jumped = FootVitals.TryJump(); }
+                catch (System.Exception) { }
+
+                if (jumped)
+                {
+                    verticalVelocity = jumpSpeed;
+                    airborne = true;
+
+                    try
+                    {
+                        if (animator != null && CombatAnim.HasState(animator, "Jump"))
+                            animator.CrossFadeInFixedTime("Jump", 0.1f, 0);
+                    }
+                    catch (System.Exception) { }
+                }
+            }
+
+            if (airborne)
+            {
+                verticalVelocity -= gravity * Time.deltaTime;
+                Vector3 verticalMove = new Vector3(0f, verticalVelocity * Time.deltaTime, 0f);
+
+                if (body != null && body.enabled)
+                {
+                    body.Move(verticalMove);
+                }
+                else
+                {
+                    character.transform.position += verticalMove;
+                }
+
+                float groundNow = SampleGroundHeight(character.transform.position);
+
+                if (float.IsNaN(groundNow) == false
+                    && character.transform.position.y <= groundNow + groundOffset + 0.05f
+                    && verticalVelocity <= 0f)
+                {
+                    airborne = false;
+                    verticalVelocity = 0f;
+                    StickToGround();
+
+                    try
+                    {
+                        if (animator != null && CombatAnim.HasState(animator, "Idle"))
+                            animator.CrossFadeInFixedTime("Idle", 0.12f, 0);
+                    }
+                    catch (System.Exception) { }
+                }
+            }
+            else
+            {
+                StickToGround();
+            }
+
             moveForward = worldMove;
         }
 

@@ -193,7 +193,13 @@ public static class GalaxyModeFunctions
         if (!string.IsNullOrEmpty(shipType))
         {
             SelectedShipType = shipType;
-            SelectedFaction = GetAllegianceForShip(SelectedShipType);
+
+            // La facción ya NO se fuerza por nave: el jugador la elige libre
+            // en la ficha de personaje. Solo se sugiere si aún no hay una.
+            if (string.IsNullOrEmpty(SelectedFaction))
+            {
+                SelectedFaction = GetAllegianceForShip(SelectedShipType);
+            }
         }
 
         string label = SelectedShipType;
@@ -208,7 +214,7 @@ public static class GalaxyModeFunctions
         }
 
         MainMenuFunctions.OutputMenuMessage("Ship selected: " + label);
-        MainMenuFunctions.ActivateSubMenu("Galaxy Faction");
+        RefreshCharacterUI();
     }
 
     // Called from the Galaxy Faction submenu.
@@ -220,7 +226,7 @@ public static class GalaxyModeFunctions
         }
 
         MainMenuFunctions.OutputMenuMessage("Faction selected: " + GetFactionDisplayName(SelectedFaction));
-        MainMenuFunctions.ActivateSubMenu("Galaxy Laser");
+        RefreshCharacterUI();
     }
 
     // Called from the Galaxy Laser submenu.
@@ -232,7 +238,159 @@ public static class GalaxyModeFunctions
         }
 
         MainMenuFunctions.OutputMenuMessage("Laser color selected: " + SelectedLaserColor);
-        MainMenuFunctions.ActivateSubMenu("Galaxy Map");
+        RefreshCharacterUI();
+    }
+
+    // ---- Ficha de personaje (Galaxy Character, pantalla dedicada) ----
+
+    public static void SelectGalaxySpecies(string speciesId)
+    {
+        GalaxyCharacterCreator.SetSpecies(speciesId);
+        MainMenuFunctions.OutputMenuMessage("Species: " + GalaxyCharacterCreator.GetSelectedSpecies().displayName);
+        RefreshCharacterUI();
+    }
+
+    public static void SelectGalaxyProfession(string professionId)
+    {
+        GalaxyCharacterCreator.SetProfession(professionId);
+        MainMenuFunctions.OutputMenuMessage("Profession: " + GalaxyCharacterCreator.GetSelectedProfession().displayName);
+        RefreshCharacterUI();
+    }
+
+    public static void SetGalaxyCharacterName(string playerName)
+    {
+        GalaxyCharacterCreator.SetCharacterName(playerName);
+
+        if (GalaxyModeScreen.IsOpen)
+        {
+            GalaxyModeScreen.Refresh();
+            return;
+        }
+
+        RefreshGalaxyCharacterMenu();
+    }
+
+    public static void RandomizeGalaxyCharacterName()
+    {
+        GalaxyCharacterCreator.RandomizeName();
+        MainMenuFunctions.OutputMenuMessage("Name: " + GalaxyCharacterCreator.CharacterName);
+        RefreshCharacterUI();
+    }
+
+    // Refresca la UI de personaje donde esté visible: pantalla dedicada si
+    // está abierta, o el antiguo submenú "Galaxy Character" en caso contrario.
+    public static void RefreshCharacterUI()
+    {
+        if (GalaxyModeScreen.IsOpen)
+        {
+            GalaxyModeScreen.Refresh();
+            return;
+        }
+
+        RefreshGalaxyCharacterMenu();
+        MainMenuFunctions.ActivateSubMenu("Galaxy Character");
+    }
+
+    // Abre la ficha resumen (panel único) refrescando su contenido.
+    public static void OpenGalaxyCharacter()
+    {
+        RefreshGalaxyCharacterMenu();
+        MainMenuFunctions.ActivateSubMenu("Galaxy Character");
+    }
+
+    // Reconstruye el submenú "Galaxy Character" con el resumen actual.
+    // Se llama cada vez que cambia nave / especie / profesión / facción /
+    // láser / nombre, porque los botones del menú se crean una sola vez en
+    // LoadMenu y el resumen debe reflejar la selección vigente.
+    public static void RefreshGalaxyCharacterMenu()
+    {
+        MainMenu mainMenu = MainMenuFunctions.GetMainMenu();
+
+        if (mainMenu == null || mainMenu.SubMenus == null)
+        {
+            return;
+        }
+
+        GameObject subMenu = null;
+
+        foreach (GameObject m in mainMenu.SubMenus)
+        {
+            if (m != null && m.name == "Galaxy Character_Settings")
+            {
+                subMenu = m;
+                break;
+            }
+        }
+
+        if (subMenu == null)
+        {
+            return;
+        }
+
+        // Limpia botones anteriores (el InputField de nombre también se recrea).
+        for (int i = subMenu.transform.childCount - 1; i >= 0; i--)
+        {
+            UnityEngine.Object.Destroy(subMenu.transform.GetChild(i).gameObject);
+        }
+
+        float buttonDrop = 20;
+        GalaxyCharacterCreator.SpeciesDef species = GalaxyCharacterCreator.GetSelectedSpecies();
+        GalaxyCharacterCreator.ProfessionDef profession = GalaxyCharacterCreator.GetSelectedProfession();
+
+        string shipLabel = SelectedShipType;
+
+        foreach (ShipType s in GetFlyableShips())
+        {
+            if (s != null && s.type == SelectedShipType)
+            {
+                shipLabel = GetShipDisplayName(s);
+                break;
+            }
+        }
+
+        buttonDrop = MainMenuFunctions.CreateSubMenuButton(mainMenu, subMenu, buttonDrop,
+            "Pilot file - " + GalaxyCharacterCreator.CharacterName, "GameButton02", "OpenGalaxyCharacter",
+            "Summary of your Galaxy Mode character. Pick each section, then head to the map.", "none");
+
+        buttonDrop = MainMenuFunctions.CreateSubMenuButton(mainMenu, subMenu, buttonDrop,
+            "Name: " + GalaxyCharacterCreator.CharacterName + " (random)", "ContentButton02", "RandomizeGalaxyCharacterName",
+            "Tap to roll another name. You can also type it in the field below.", "none");
+
+        buttonDrop = MainMenuFunctions.CreateSubMenuButton(mainMenu, subMenu, buttonDrop,
+            "1. Species: " + species.displayName, "ContentButton02", "ActivateSubMenu",
+            species.description + " " + species.bonusText, "Galaxy Species");
+
+        buttonDrop = MainMenuFunctions.CreateSubMenuButton(mainMenu, subMenu, buttonDrop,
+            "2. Profession: " + profession.displayName, "ContentButton02", "ActivateSubMenu",
+            profession.description + " " + profession.bonusText, "Galaxy Profession");
+
+        buttonDrop = MainMenuFunctions.CreateSubMenuButton(mainMenu, subMenu, buttonDrop,
+            "3. Faction: " + GetFactionDisplayName(SelectedFaction), "ContentButton02", "ActivateSubMenu",
+            "Your side in the galaxy. Independent of the ship.", "Galaxy Faction");
+
+        buttonDrop = MainMenuFunctions.CreateSubMenuButton(mainMenu, subMenu, buttonDrop,
+            "4. Ship: " + shipLabel, "ContentButton02", "ActivateSubMenu",
+            "Cockpit fighter for Galaxy Mode.", "Galaxy Ships");
+
+        buttonDrop = MainMenuFunctions.CreateSubMenuButton(mainMenu, subMenu, buttonDrop,
+            "5. Laser: " + SelectedLaserColor, "ContentButton02", "ActivateSubMenu",
+            "Color of your shots.", "Galaxy Laser");
+
+        buttonDrop = MainMenuFunctions.CreateSubMenuButton(mainMenu, subMenu, buttonDrop,
+            "6. Pick planet and launch ->", "ContentButton02", "ActivateSubMenu",
+            GalaxyCharacterCreator.GetSummaryText(), "Galaxy Map");
+
+        buttonDrop = MainMenuFunctions.CreateSubMenuButton(mainMenu, subMenu, buttonDrop,
+            "Back (Galaxy Mode)", "ContentButton02", "ActivateSubMenu", "", "Galaxy Mode");
+
+        RectTransform rt = subMenu.GetComponent<RectTransform>();
+
+        if (rt != null)
+        {
+            rt.sizeDelta = new Vector2(0, buttonDrop + 60f);
+        }
+
+        MainMenuFunctions.EnsureCharacterNameField(subMenu);
     }
 
     // Playable factions for the Galaxy Mode faction picker.
@@ -294,6 +452,12 @@ public static class GalaxyModeFunctions
             mainMenu.missionRunning = true;
 
             Task t = new Task(RunGalaxyMode(SelectedShipType, SelectedStartPlanet));
+
+            // M02 RPG hook: a fresh Galaxy Mode run starts a new RPG profile
+            // (identity from the character screen + catalog modifiers and
+            // starting kit). ContinueGalaxyMode (loads) never emits this.
+            try { RPGEventBus.Emit("new_game_started", SelectedStartPlanet ?? ""); }
+            catch (System.Exception) { }
         }
     }
 
@@ -354,6 +518,14 @@ public static class GalaxyModeFunctions
         Vector3 playerPos = new Vector3(0, 0, -200);
         Quaternion playerRot = Quaternion.identity;
         SceneFunctions.LoadSingleShip(playerPos, playerRot, shipType, "player01", allegiance, "no cargo", false, false, false, playerLaser, true);
+        Scene sceneRef = SceneFunctions.GetScene();
+
+        if (sceneRef != null && sceneRef.mainShip != null)
+        {
+            // Bonus de profesión (Piloto/Ingeniero) a la velocidad de la nave.
+            GalaxyCharacterCreator.ApplyShipBonuses(sceneRef.mainShip);
+        }
+
         MainMenuFunctions.AddLogToLoadingScreen("Player ship " + shipType + " loaded.", startTime);
 
         // A couple of ambient ships so the scene is not empty.
@@ -380,6 +552,7 @@ public static class GalaxyModeFunctions
         missionManager.missionTasks = new List<Task>();
 
         HudFunctions.AddToMissionLog("Galaxy Mode: " + planetName + " - free roam");
+        HudFunctions.AddToMissionLog(GalaxyCharacterCreator.CharacterName + " (" + GalaxyCharacterCreator.GetSelectedSpecies().displayName + " / " + GalaxyCharacterCreator.GetSelectedProfession().displayName + ")");
         HudFunctions.AddToMissionLog("Press M to open the galaxy map and jump to another system.");
     }
 

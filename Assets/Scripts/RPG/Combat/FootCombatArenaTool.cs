@@ -186,7 +186,8 @@ public static class FootCombatArenaTool
                 return;
             }
 
-            go.AddComponent<FootEnemyAI>();
+            // Prefab-first: TuskenRaider already carries FootEnemyAI.
+            // Setup keeps an EnsureAI legacy fallback, no AddComponent here.
             Debug.Log("[Arena] Tusken instanciado a " + distance + " m.");
         }
         catch (Exception e)

@@ -16,7 +16,11 @@
       "xpReward": 40,
       "scale": 1.0,
       "stanceRange": 8.0,
-      "strikeDelay": 0.45
+      "strikeDelay": 0.45,
+      "disposition": "hostile",
+      "faction": "tusken",
+      "patrolRadius": 15.0,
+      "herdRadius": 12.0
     }
   ]
 }

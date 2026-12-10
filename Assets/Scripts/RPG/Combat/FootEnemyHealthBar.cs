@@ -16,6 +16,7 @@ public class FootEnemyHealthBar : MonoBehaviour
     private Image shieldFill;
     private GameObject shieldRow;
     private float topOffset = 2.3f;
+    private bool built;
     private static Font menuFont;
     private static Sprite whiteSprite;
 
@@ -36,6 +37,15 @@ public class FootEnemyHealthBar : MonoBehaviour
             if (existing != null)
             {
                 existing.enemy = target;
+                // Prefab-first: the prefab already carries the component but
+                // not the code-built UI (Canvas/Text/Images are runtime
+                // objects, never serialized). Build on first bind.
+                if (existing.built == false || existing.canvas == null)
+                {
+                    existing.topOffset = ComputeTopOffset(go);
+                    existing.Build();
+                    existing.ApplyWorldPlateScale();
+                }
                 existing.Refresh(true);
                 return;
             }
@@ -100,6 +110,8 @@ public class FootEnemyHealthBar : MonoBehaviour
 
     private void Build()
     {
+        if (built && canvas != null)
+            return;
         try
         {
             canvas = gameObject.AddComponent<Canvas>();
@@ -130,6 +142,7 @@ public class FootEnemyHealthBar : MonoBehaviour
                 new Color(0f, 0f, 0f, 0.55f), new Color(0.25f, 0.55f, 0.95f, 0.95f), out shieldFill);
             BuildBar("HpBar", new Vector2(0f, 0f), new Vector2(1f, 0.3f),
                 new Color(0f, 0f, 0f, 0.55f), new Color(0.3f, 0.8f, 0.35f, 0.95f), out hpFill);
+            built = canvas != null;
         }
         catch (Exception) { }
     }

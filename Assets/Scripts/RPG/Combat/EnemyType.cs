@@ -26,6 +26,16 @@ public class EnemyType
     // Impact delay: seconds from gesture start to damage (matches the punch
     // contact frame; stepping out of range during the windup dodges it).
     public float strikeDelay;
+    // Universal NPC role (one prefab per type, no enemy/friend duplicates):
+    // empty or "hostile" = legacy hostile; "neutral" only fights back when
+    // provoked; "friendly" never attacks unless provoked. Faction plugs into
+    // the Reputation standings (high standing pacifies, low standing angers).
+    public string disposition;
+    public string faction;
+    // Patrol: wander radius around home (<= 0 = legacy 15 m). Herd: bias the
+    // wander target toward nearby allies within this radius (<= 0 = off).
+    public float patrolRadius;
+    public float herdRadius;
 }
 
 [Serializable]

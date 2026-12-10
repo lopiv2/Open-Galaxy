@@ -6,6 +6,10 @@ using UnityEngine;
 // leashRange. Terrain follow reuses the PlanetCreatures 4 Hz sampling rule
 // (only Tile_* counts as ground). Silent by design (no anim clip required:
 // the prefab walk cycle is driven through the Speed blend when available).
+// M03d - Universal NPC: hostility comes from FootDiplomacy (data-driven, not
+// per-prefab). Non-hostile instances skip chase/attack and just patrol the
+// home area, drifting toward the pack (herdRadius) with separation so the
+// group reads as a herd instead of a stack.
 public class FootEnemyAI : MonoBehaviour
 {
     private FootEnemy enemy;
@@ -18,6 +22,10 @@ public class FootEnemyAI : MonoBehaviour
     private bool bouncing;
     private bool? hasBounce;
     private Animator cachedAnimator;
+    private GroundFootprints footprints;
+    private readonly System.Collections.Generic.List<FootEnemy> herdCache =
+        new System.Collections.Generic.List<FootEnemy>();
+    private float herdTimer;
 
     private void Awake()
     {
@@ -26,6 +34,7 @@ public class FootEnemyAI : MonoBehaviour
         wanderTarget = home;
         groundY = transform.position.y;
         rng = new System.Random(GetHashCode() ^ Environment.TickCount);
+        footprints = GetComponent<GroundFootprints>();
     }
 
     private void Update()
@@ -47,7 +56,11 @@ public class FootEnemyAI : MonoBehaviour
 
         Vector3 position = transform.position;
 
-        if (playerOnFoot)
+        bool hostile = true;
+        try { hostile = enemy.HostileToPlayer; }
+        catch (Exception) { }
+
+        if (playerOnFoot && hostile)
         {
             Vector3 playerPos = walker.CharacterObject.transform.position;
             float flatDist = FlatDistance(position, playerPos);
@@ -81,10 +94,11 @@ public class FootEnemyAI : MonoBehaviour
             }
         }
 
-        // Wander: pick nearby targets, stroll at half pace.
+        // Patrol the home area (data-driven radius), drifting toward the
+        // pack so grouped spawns read as a herd instead of lone wanderers.
         ManageBounce(false);
         if (FlatDistance(position, wanderTarget) < 2f)
-            wanderTarget = home + new Vector3((float)(rng.NextDouble() - 0.5) * 30f, 0f, (float)(rng.NextDouble() - 0.5) * 30f);
+            wanderTarget = PickWanderTarget(position);
 
         MoveTowards(position, wanderTarget, enemy.def.speed * 0.4f, dt, out position);
         FollowGround(ref position, dt, true);
@@ -225,6 +239,7 @@ public class FootEnemyAI : MonoBehaviour
 
         Face(from, to, dt);
         result = from + dir.normalized * Math.Min(speed * dt, dir.magnitude);
+        ApplySeparation(ref result);
     }
 
     private void Face(Vector3 from, Vector3 to, float dt)
@@ -253,6 +268,16 @@ public class FootEnemyAI : MonoBehaviour
 
         position.y = Mathf.Lerp(position.y, groundY, 1f - Mathf.Exp(-10f * dt));
         DriveWalkAnim(moving);
+
+        // Universal prefab: footprints + terrain footstep audio come from
+        // the GroundFootprints component on the same prefab (silent without
+        // a TerrainStreamer, visuals still spawn on Tile_* ground).
+        try
+        {
+            if (footprints != null)
+                footprints.NotifyMove(position, transform.forward, moving);
+        }
+        catch (Exception) { }
     }
 
     private void DriveWalkAnim(bool moving)
@@ -280,6 +305,95 @@ public class FootEnemyAI : MonoBehaviour
         float dx = a.x - b.x;
         float dz = a.z - b.z;
         return Mathf.Sqrt(dx * dx + dz * dz);
+    }
+
+    // Patrol target: random point in the data-driven radius around home,
+    // blended toward the pack centroid so grouped NPCs drift as a herd.
+    private Vector3 PickWanderTarget(Vector3 position)
+    {
+        float radius = 15f;
+        float herdRadius = 0f;
+        try
+        {
+            if (enemy != null && enemy.def != null)
+            {
+                if (enemy.def.patrolRadius > 0f)
+                    radius = enemy.def.patrolRadius;
+                herdRadius = enemy.def.herdRadius;
+            }
+        }
+        catch (Exception) { }
+
+        Vector3 target = home + new Vector3(
+            (float)(rng.NextDouble() - 0.5) * 2f * radius, 0f,
+            (float)(rng.NextDouble() - 0.5) * 2f * radius);
+
+        try
+        {
+            RefreshHerdCache(position, herdRadius);
+            if (herdRadius > 0f && herdCache.Count > 0)
+            {
+                Vector3 centroid = Vector3.zero;
+                foreach (FootEnemy ally in herdCache)
+                {
+                    if (ally != null)
+                        centroid += ally.transform.position;
+                }
+                centroid /= Math.Max(1, herdCache.Count);
+                target = Vector3.Lerp(target, centroid, 0.5f);
+            }
+        }
+        catch (Exception) { }
+
+        return target;
+    }
+
+    // Separation so the pack surrounds instead of stacking on one point.
+    private void ApplySeparation(ref Vector3 result)
+    {
+        try
+        {
+            if (herdCache == null || herdCache.Count == 0)
+                return;
+
+            foreach (FootEnemy ally in herdCache)
+            {
+                if (ally == null || ally.gameObject == null)
+                    continue;
+                Vector3 away = new Vector3(
+                    result.x - ally.transform.position.x, 0f,
+                    result.z - ally.transform.position.z);
+                float d = away.magnitude;
+                if (d < 1.6f && d > 0.001f)
+                    result += away.normalized * (1.6f - d) * 0.7f;
+            }
+        }
+        catch (Exception) { }
+    }
+
+    private void RefreshHerdCache(Vector3 position, float herdRadius)
+    {
+        try
+        {
+            if (Time.time - herdTimer < 0.5f && herdCache.Count > 0)
+                return;
+            herdTimer = Time.time;
+            herdCache.Clear();
+
+            float scan = Math.Max(herdRadius * 2f, 20f);
+            FootEnemy[] all = UnityEngine.Object.FindObjectsOfType<FootEnemy>();
+            if (all == null)
+                return;
+
+            foreach (FootEnemy other in all)
+            {
+                if (other == null || other == enemy || other.dead)
+                    continue;
+                if (FlatDistance(position, other.transform.position) <= scan)
+                    herdCache.Add(other);
+            }
+        }
+        catch (Exception) { }
     }
 
     // Same rule as the planet systems: only terrain tiles count.

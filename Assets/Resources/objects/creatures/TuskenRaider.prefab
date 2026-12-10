@@ -1,5 +1,49 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!1 &7408620182133413609
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5710390609813343372}
+  - component: {fileID: 5887085185943017800}
+  m_Layer: 0
+  m_Name: OverheadHealth
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5710390609813343372
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7408620182133413609}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 0.033333335, y: 0.033333335, z: 0.033333335}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8115406844154667950}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &5887085185943017800
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7408620182133413609}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2b322bdeec76eec4ba11382b7e44b466, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FootEnemyHealthBar
 --- !u!1001 &8580781133927646277
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -94,6 +138,136 @@ PrefabInstance:
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: af1317d21ad401840ada2285d2810250, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 5710390609813343372}
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: af1317d21ad401840ada2285d2810250, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6009651803193181746}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: af1317d21ad401840ada2285d2810250, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 875444267278243478}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: af1317d21ad401840ada2285d2810250, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6653856028040236899}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: af1317d21ad401840ada2285d2810250, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3048574432763438314}
   m_SourcePrefab: {fileID: 100100000, guid: af1317d21ad401840ada2285d2810250, type: 3}
+--- !u!4 &8115406844154667950 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: af1317d21ad401840ada2285d2810250, type: 3}
+  m_PrefabInstance: {fileID: 8580781133927646277}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &8922870198578231572 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: af1317d21ad401840ada2285d2810250, type: 3}
+  m_PrefabInstance: {fileID: 8580781133927646277}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &6009651803193181746
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8922870198578231572}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8e158b610ef58845a9052b888b89dc8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FootEnemy
+  def:
+    type: 
+    displayName: 
+    prefab: 
+    maxHP: 0
+    shield: 0
+    armor: 0
+    speed: 0
+    damage: 0
+    attackRange: 0
+    attackCooldown: 0
+    aggroRange: 0
+    leashRange: 0
+    xpReward: 0
+    scale: 0
+    stanceRange: 0
+    strikeDelay: 0
+    disposition: 
+    faction: 
+    patrolRadius: 0
+    herdRadius: 0
+  hp: 0
+  shield: 0
+  dead: 0
+  provoked: 0
+--- !u!114 &875444267278243478
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8922870198578231572}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d9ae9710c671d194f8aec602c23409fa, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FootEnemyAI
+--- !u!136 &6653856028040236899
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8922870198578231572}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.0133333
+  m_Height: 0.06
+  m_Direction: 1
+  m_Center: {x: 0, y: 0.03, z: 0}
+--- !u!114 &3048574432763438314
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8922870198578231572}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d34797306a3b7b348b0077c3dfd5e5a6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GroundFootprints
+  textureResourcePath: fx/FootPrint_Boot_d
+  normalTextureResourcePath: fx/FootPrint_Boot_n
+  stepDistance: 1.8
+  stepDistanceRun: 2.6
+  footSpacing: 0.12
+  forwardOffset: 0.05
+  size: 0.28
+  groundLift: 0.015
+  alpha: 0.55
+  normalStrength: 1
+  smoothness: 0.05
+  lifetimeSeconds: 20
+  fadeOutSeconds: 4
+  maxFootprints: 64
+  footstepAudioEnabled: 1
+  footstepVolumeScale: 1
+  footstepMaxDistance: 100
+  runVolumeBoost: 1.25
+  footstepEveryN: 1
+  footstepMinIntervalWalk: 0.15
+  footstepMinIntervalRun: 0.12

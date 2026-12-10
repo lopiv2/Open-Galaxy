@@ -6,12 +6,21 @@ using UnityEngine;
 // resolves hits from the player's foot weapon (FootWeaponCombat checks
 // GetComponentInParent<FootEnemy> on the aim collider). On death: falls,
 // fades via destroy timer, emits "foot_kill" ("xpReward|type").
+// Prefab-first: creature prefabs already carry FootEnemy + FootEnemyAI +
+// hit collider + OverheadHealth child. Setup only binds catalog data
+// (def/hp/shield); Ensure* calls below are legacy fallback for instances
+// spawned before the prefab migration.
+[RequireComponent(typeof(FootEnemyAI))]
+[RequireComponent(typeof(CapsuleCollider))]
 public class FootEnemy : MonoBehaviour
 {
     public EnemyType def;
     public float hp;
     public float shield;
     public bool dead;
+    // Set on any damage taken: neutral/friendly NPCs fight back in
+    // self-defense (see FootDiplomacy).
+    public bool provoked;
     private float lastReactTime = -100f;
 
     public float Armor
@@ -19,12 +28,19 @@ public class FootEnemy : MonoBehaviour
         get { return def != null ? Mathf.Clamp01(def.armor) : 0f; }
     }
 
+    public bool HostileToPlayer
+    {
+        get { return FootDiplomacy.IsHostile(def, provoked); }
+    }
+
     public static FootEnemy Setup(GameObject go, EnemyType enemyDef)
     {
         if (go == null || enemyDef == null)
             return null;
 
+        // Legacy fallback: prefab-first instances already carry these.
         EnsureCollider(go);
+        EnsureAI(go);
 
         FootEnemy enemy = go.GetComponent<FootEnemy>();
         if (enemy == null)
@@ -47,9 +63,11 @@ public class FootEnemy : MonoBehaviour
         return enemy;
     }
 
-    // Creature prefabs ship visuals only; combat needs a hit volume.
+    // Creature prefabs ship visuals + logic; combat needs a hit volume.
     // Prefab roots may carry import scale (Tusken x30): size the capsule in
     // world units by compensating the lossy scale, or it becomes a giant.
+    // Prefab-first instances already carry it; this only patches legacy
+    // spawns.
     private static void EnsureCollider(GameObject go)
     {
         if (go.GetComponentInChildren<Collider>(true) != null)
@@ -66,6 +84,13 @@ public class FootEnemy : MonoBehaviour
         capsule.center = new Vector3(0f, 0.9f / sy, 0f);
     }
 
+    // Legacy fallback: prefab-first instances already carry the AI.
+    private static void EnsureAI(GameObject go)
+    {
+        if (go.GetComponent<FootEnemyAI>() == null)
+            go.AddComponent<FootEnemyAI>();
+    }
+
     // Returns true when this hit killed the enemy. isMelee: fists/claws.
     // isHeavy: high-power lasers (dl44+). Selects the death animation.
     // Melee hits always thud (punch SFX) so fists feel like they connect.
@@ -73,6 +98,9 @@ public class FootEnemy : MonoBehaviour
     {
         if (dead || amount <= 0f)
             return false;
+
+        // Any hit provokes: neutral/friendly instances defend themselves.
+        provoked = true;
 
         float remaining = amount;
 

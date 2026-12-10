@@ -14,6 +14,11 @@ public static class PlayerMelee
     public const int BaseDamage = 6;
     // Punch clips are ~1.0 s non-looping: hold the full swing, never cut it.
     public const float PunchHold = 0.95f;
+    // Impact lands on the contact frame, like NPC strikes (their
+    // strikeDelay): gesture + whoosh now, raycast + damage + thud after
+    // ImpactDelay, so a sidestepping target can dodge and the thud syncs
+    // with the fist instead of sounding at the throw.
+    public const float ImpactDelay = 0.45f;
     // Punch swing SFX (soft whoosh): always played on throw so the fists
     // feel responsive. The louder impact thud comes from FootEnemy
     // (TakeDamage with isMelee) only when something is actually hit, so a
@@ -192,47 +197,69 @@ public static class PlayerMelee
             CombatAnim.PlayOneShot(host,
                 walker.CharacterAnimator, state, 0, PunchHold, back,
                 () => FootVitals.Instance == null || FootVitals.Instance.dead == false);
+
+            // Swing whoosh now (soft feedback); the impact thud lands with
+            // the delayed contact inside FootEnemy.TakeDamage.
+            try
+            {
+                Vector3 swingOrigin = walker.CharacterObject.transform.position + Vector3.up * 1.4f;
+                CombatAudio.PlayPunch(swingOrigin, SwingVolume, 1.25f);
+            }
+            catch (Exception) { }
+
+            // Impact resolves on the contact frame, not on the gesture:
+            // the whoosh plays now, the raycast + damage + thud land after
+            // ImpactDelay (same pattern as FootEnemyAI.StrikeAfterDelay).
+            try { host.StartCoroutine(PunchImpactRoutine(host, walker)); }
+            catch (Exception) { }
         }
         catch (Exception) { }
 
-        // Short center-ray from the camera: whatever is in front of the
-        // crosshair at fist range takes the hit. Fallback: nearest living
-        // enemy in front of the player inside fist reach (forgiving cone),
-        // so close-range punches connect even if the crosshair is slightly
-        // off the hit volume. Damage respects enemy armor; the impact thud
-        // is played by FootEnemy.TakeDamage (single source, no doubles).
+        return true;
+    }
+
+    // Delayed contact: re-aims at impact time so the target can dodge by
+    // leaving range during the windup, exactly like NPC strikes.
+    private static System.Collections.IEnumerator PunchImpactRoutine(
+        MonoBehaviour host, GroundCharacterController walker)
+    {
+        yield return new WaitForSeconds(Math.Max(0.05f, ImpactDelay));
+
         try
         {
+            if (walker == null || walker.CharacterObject == null || walker.CharacterAnimator == null)
+                yield break;
+            if (host == null)
+                yield break;
+
+            try
+            {
+                if (FootVitals.Instance != null && FootVitals.Instance.dead)
+                    yield break;
+            }
+            catch (Exception) { }
+
             // Player-view camera first: Camera.main is ambiguous when the
             // menu scene and the arena both own a MainCamera-tagged camera.
             Camera camera = null;
             try { camera = walker.ViewCamera; }
             catch (Exception) { }
             if (camera == null)
-            {
                 camera = Camera.main;
-            }
             if (camera == null)
             {
                 OGCamera og = OGCameraFunctions.GetOGCamera();
                 if (og != null && og.mainCamera != null)
                     camera = og.mainCamera.GetComponent<Camera>();
             }
+            if (camera == null)
+                yield break;
 
-            Vector3 swingOrigin = walker.CharacterObject.transform.position + Vector3.up * 1.4f;
             Vector3 swingDir = walker.CharacterObject.transform.forward;
-            if (camera != null)
-                swingDir = camera.transform.forward;
             swingDir.y = 0f;
             if (swingDir.sqrMagnitude < 0.001f)
-                swingDir = walker.CharacterObject.transform.forward;
+                swingDir = Vector3.forward;
             swingDir.Normalize();
-
-            try { CombatAudio.PlayPunch(swingOrigin, SwingVolume, 1.25f); }
-            catch (Exception) { }
-
-            if (camera == null)
-                return true;
 
             Ray ray = camera.ScreenPointToRay(new Vector3(Screen.width * 0.5f, Screen.height * 0.5f, 0f));
             RaycastHit[] hits = Physics.RaycastAll(ray, Range, ~0, QueryTriggerInteraction.Ignore);
@@ -290,8 +317,6 @@ public static class PlayerMelee
             }
         }
         catch (Exception) { }
-
-        return true;
     }
 
     // Forgiving cone search: closest living enemy roughly in front of the

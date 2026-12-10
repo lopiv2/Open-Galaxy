@@ -166,7 +166,17 @@ public class FootEnemyDirector : MonoBehaviour
         if (defs == null || defs.Count == 0)
             return;
 
-        List<EnemyType> roster = new List<EnemyType>(defs.Values);
+        List<EnemyType> roster = new List<EnemyType>(defs.Values.Count);
+        foreach (EnemyType candidate in defs.Values)
+        {
+            // Universal prefab: the wild pack only spawns types that are
+            // hostile to the player (data-driven). Friendlies/neutrals are
+            // placed by quests/setpieces, never by the ambient spawner.
+            if (candidate != null && FootDiplomacy.IsHostile(candidate, false))
+                roster.Add(candidate);
+        }
+        if (roster.Count == 0)
+            return;
         EnemyType def = roster[UnityEngine.Random.Range(0, roster.Count)];
         if (def == null)
             return;
@@ -215,7 +225,8 @@ public class FootEnemyDirector : MonoBehaviour
             return;
         }
 
-        go.AddComponent<FootEnemyAI>();
+        // Prefab-first: the creature prefab already carries FootEnemyAI.
+        // Setup keeps an EnsureAI legacy fallback, no AddComponent here.
         pack.Add(enemy);
     }
 

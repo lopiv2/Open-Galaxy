@@ -693,7 +693,19 @@ public class FootWeaponCombat : MonoBehaviour
     private void GetCenterAim(GroundCharacterController walker, float range,
         out Vector3 point, out Vector3 normal, out Collider collider)
     {
-        Camera camera = Camera.main;
+        // The menu and the arena can both have a MainCamera-tagged camera.
+        // Prefer the camera currently borrowed/following the player on foot.
+        Camera camera = null;
+        try
+        {
+            if (walker != null)
+                camera = walker.ViewCamera;
+        }
+        catch (System.Exception) { }
+
+        if (camera == null)
+            camera = Camera.main;
+
         if (camera == null)
         {
             OGCamera og = OGCameraFunctions.GetOGCamera();

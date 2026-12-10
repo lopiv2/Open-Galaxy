@@ -14,6 +14,11 @@ public static class PlayerMelee
     public const int BaseDamage = 6;
     // Punch clips are ~1.0 s non-looping: hold the full swing, never cut it.
     public const float PunchHold = 0.95f;
+    // Punch swing SFX (soft whoosh): always played on throw so the fists
+    // feel responsive. The louder impact thud comes from FootEnemy
+    // (TakeDamage with isMelee) only when something is actually hit, so a
+    // landed punch thuds once and a miss just whooshes.
+    public const float SwingVolume = 0.3f;
 
     public static bool StanceActive { get; private set; }
 
@@ -191,16 +196,41 @@ public static class PlayerMelee
         catch (Exception) { }
 
         // Short center-ray from the camera: whatever is in front of the
-        // crosshair at fist range takes the hit.
+        // crosshair at fist range takes the hit. Fallback: nearest living
+        // enemy in front of the player inside fist reach (forgiving cone),
+        // so close-range punches connect even if the crosshair is slightly
+        // off the hit volume. Damage respects enemy armor; the impact thud
+        // is played by FootEnemy.TakeDamage (single source, no doubles).
         try
         {
-            Camera camera = Camera.main;
+            // Player-view camera first: Camera.main is ambiguous when the
+            // menu scene and the arena both own a MainCamera-tagged camera.
+            Camera camera = null;
+            try { camera = walker.ViewCamera; }
+            catch (Exception) { }
+            if (camera == null)
+            {
+                camera = Camera.main;
+            }
             if (camera == null)
             {
                 OGCamera og = OGCameraFunctions.GetOGCamera();
                 if (og != null && og.mainCamera != null)
                     camera = og.mainCamera.GetComponent<Camera>();
             }
+
+            Vector3 swingOrigin = walker.CharacterObject.transform.position + Vector3.up * 1.4f;
+            Vector3 swingDir = walker.CharacterObject.transform.forward;
+            if (camera != null)
+                swingDir = camera.transform.forward;
+            swingDir.y = 0f;
+            if (swingDir.sqrMagnitude < 0.001f)
+                swingDir = walker.CharacterObject.transform.forward;
+            swingDir.Normalize();
+
+            try { CombatAudio.PlayPunch(swingOrigin, SwingVolume, 1.25f); }
+            catch (Exception) { }
+
             if (camera == null)
                 return true;
 
@@ -232,6 +262,19 @@ public static class PlayerMelee
                 }
             }
 
+            if (best == null)
+            {
+                float fallbackDist;
+                Vector3 fallbackPoint;
+                FootEnemy fallback = FindPunchFallback(walker, swingDir, out fallbackDist, out fallbackPoint);
+                if (fallback != null)
+                {
+                    best = fallback;
+                    bestDist = fallbackDist;
+                    bestPoint = fallbackPoint;
+                }
+            }
+
             if (best != null)
             {
                 int strength = 5;
@@ -242,12 +285,66 @@ public static class PlayerMelee
                 }
                 catch (Exception) { }
 
-                best.TakeDamage(Math.Max(1, BaseDamage + strength), bestPoint, true, false);
-                CombatAudio.PlayPunch(bestPoint);
+                float raw = Math.Max(1, BaseDamage + strength);
+                best.TakeDamage(CombatCalc.EnemyDamageAfterArmor(raw, best.Armor), bestPoint, true, false);
             }
         }
         catch (Exception) { }
 
         return true;
+    }
+
+    // Forgiving cone search: closest living enemy roughly in front of the
+    // player within fist reach. Returns the enemy via bestPoint context.
+    private static FootEnemy FindPunchFallback(GroundCharacterController walker,
+        Vector3 swingDir, out float bestDist, out Vector3 bestPoint)
+    {
+        bestDist = float.PositiveInfinity;
+        bestPoint = walker.CharacterObject.transform.position + swingDir * Range;
+        FootEnemy best = null;
+
+        try
+        {
+            Vector3 origin = walker.CharacterObject.transform.position + Vector3.up * 1.2f;
+            float reach = Range + 1.2f;
+
+            FootEnemy[] enemies = UnityEngine.Object.FindObjectsOfType<FootEnemy>();
+            if (enemies == null)
+                return null;
+
+            foreach (FootEnemy enemy in enemies)
+            {
+                if (enemy == null || enemy.dead || enemy.gameObject == null)
+                    continue;
+
+                Vector3 toEnemy = enemy.transform.position + Vector3.up * 1.2f - origin;
+                float dist = toEnemy.magnitude;
+                if (dist > reach)
+                    continue;
+
+                Vector3 flat = new Vector3(toEnemy.x, 0f, toEnemy.z);
+                if (flat.sqrMagnitude < 0.04f)
+                {
+                    best = enemy;
+                    bestDist = dist;
+                    bestPoint = enemy.transform.position + Vector3.up * 1.2f;
+                    break;
+                }
+
+                float angle = Vector3.Angle(swingDir, flat.normalized);
+                if (angle > 55f)
+                    continue;
+
+                if (dist < bestDist)
+                {
+                    bestDist = dist;
+                    best = enemy;
+                    bestPoint = enemy.transform.position + Vector3.up * 1.2f;
+                }
+            }
+        }
+        catch (Exception) { }
+
+        return best;
     }
 }

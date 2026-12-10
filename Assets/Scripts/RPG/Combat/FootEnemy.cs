@@ -39,6 +39,11 @@ public class FootEnemy : MonoBehaviour
         if (Math.Abs(scale - 1f) > 0.001f)
             go.transform.localScale = go.transform.localScale * scale;
 
+        // Build after applying the catalog scale so the bar's counter-scale
+        // and head offset are calculated from the final model dimensions.
+        try { FootEnemyHealthBar.Ensure(go, enemy); }
+        catch (Exception) { }
+
         return enemy;
     }
 
@@ -63,6 +68,7 @@ public class FootEnemy : MonoBehaviour
 
     // Returns true when this hit killed the enemy. isMelee: fists/claws.
     // isHeavy: high-power lasers (dl44+). Selects the death animation.
+    // Melee hits always thud (punch SFX) so fists feel like they connect.
     public bool TakeDamage(float amount, Vector3 hitPoint, bool isMelee = false, bool isHeavy = false)
     {
         if (dead || amount <= 0f)
@@ -79,6 +85,12 @@ public class FootEnemy : MonoBehaviour
 
         if (remaining > 0f)
             hp -= remaining;
+
+        if (isMelee)
+        {
+            try { CombatAudio.PlayPunch(hitPoint); }
+            catch (Exception) { }
+        }
 
         if (hp <= 0f)
         {

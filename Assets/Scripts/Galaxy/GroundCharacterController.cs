@@ -118,6 +118,38 @@ public class GroundCharacterController : MonoBehaviour
     public GameObject CharacterObject { get { return character; } }
     public Animator CharacterAnimator { get { return animator; } }
     public float ViewYaw { get { return cameraYaw; } }
+    // M03c: the camera actually following the player on foot (the borrowed
+    // OGCamera transform). Camera.main is ambiguous when several cameras
+    // exist (menu + arena), so aim rays and billboards must prefer this.
+    public Camera ViewCamera
+    {
+        get
+        {
+            try
+            {
+                if (cameraTransform != null)
+                {
+                    Camera borrowed = cameraTransform.GetComponent<Camera>();
+                    if (borrowed != null)
+                        return borrowed;
+                }
+            }
+            catch (System.Exception) { }
+            try
+            {
+                OGCamera og = OGCameraFunctions.GetOGCamera();
+                if (og != null && og.mainCamera != null)
+                {
+                    Camera ogCam = og.mainCamera.GetComponent<Camera>();
+                    if (ogCam != null)
+                        return ogCam;
+                }
+            }
+            catch (System.Exception) { }
+            try { return Camera.main; }
+            catch (System.Exception) { return null; }
+        }
+    }
     public Vector3 CharacterPosition
     {
         get { return character != null ? character.transform.position : Vector3.zero; }

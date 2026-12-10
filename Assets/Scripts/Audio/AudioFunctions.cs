@@ -499,12 +499,22 @@ public static class AudioFunctions
         {
             if (audioManager.audioSources != null)
             {
-                foreach (AudioSource tempAudioSource in audioManager.audioSources)
+                // Scene/arena reloads destroy the sources while the manager
+                // keeps its list. Calling isPlaying on those throws
+                // MissingReferenceException and no clip is ever played (the
+                // punch SFX died here), so stale entries are pruned.
+                for (int i = audioManager.audioSources.Count - 1; i >= 0; i--)
                 {
-                    if (tempAudioSource.isPlaying == false)
+                    AudioSource tempAudioSource = audioManager.audioSources[i];
+                    if (tempAudioSource == null)
+                    {
+                        audioManager.audioSources.RemoveAt(i);
+                        continue;
+                    }
+
+                    if (audioSource == null && tempAudioSource.isPlaying == false)
                     {
                         audioSource = tempAudioSource;
-                        break;
                     }
                 }
             }
@@ -700,6 +710,9 @@ public static class AudioFunctions
     {
         foreach (AudioSource audioSource in audioManager.audioSources)
         {
+            if (audioSource == null)
+                continue;
+
             if (audioSource.isPlaying == true)
             {
                 audioSource.Stop();

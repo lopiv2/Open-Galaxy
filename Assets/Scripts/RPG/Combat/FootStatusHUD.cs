@@ -304,7 +304,15 @@ public class FootStatusHUD : MonoBehaviour
     private static Sprite GetDefaultUISprite()
     {
         if (defaultUISprite == null)
-            defaultUISprite = Resources.GetBuiltinResource<Sprite>("UI/Skin/UISprite.psd");
+        {
+            Texture2D whiteTexture = Texture2D.whiteTexture;
+            defaultUISprite = Sprite.Create(
+                whiteTexture,
+                new Rect(0f, 0f, whiteTexture.width, whiteTexture.height),
+                new Vector2(0.5f, 0.5f),
+                100f);
+            defaultUISprite.name = "RuntimeWhiteUISprite";
+        }
 
         return defaultUISprite;
     }

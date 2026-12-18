@@ -43,8 +43,10 @@ All paths relative to repo root unless marked absolute.
   `if*` branches incl. disable/scan/distance/cargo checks, choice nodes, objectives, camera/HUD/waypoint,
   music/video/VO queue, `savestring[100]` per-run memory, `exitmission/loadnext`). Proven by 18 shipped
   missions (disable-not-destroy capture loops, waypoint chases, hyperspace transitions).
-- `Scripts/Hud/Hud(.cs)` (~2300 lines w/ functions) — radar, braces/arrows, shield arcs + per-type icons,
-  energy meters, crosshair (ordnance lock pulse), waypoint, objectives, mission log. Skipped on foot
+- `Scripts/Hud/Hud(.cs)` (~2300 lines w/ functions) ? radar, braces/arrows, shield arcs + per-type icons,
+  front/rear shield % readouts, energy management (allocation bars + throttle status gauge + key icons),
+  crosshair speed/laser arch gauges anchored to reticle, waypoint, objectives, mission log, and weapon
+  info buttons (WPN/MDE/NUM/MSP/WEP) synced to active weapon state. Skipped on foot
   (foot uses `GroundCompass`).
 - `Scripts/Input/OGInput(.cs)` — unified KBM + gamepad (deadzones, expo curves, auto device-swap, rumble);
   `shipInputLocked` zeroes ship input while on foot.

@@ -126,15 +126,23 @@ public static class HudFunctions
             if (mainShip.flightControlSystem_Small.shipRigidbody != null)
             {
                 int speedValue = (int)(mainShip.flightControlSystem_Small.shipRigidbody.linearVelocity.magnitude * 3.6f);
-                int throttleValue = mainShip.speedRating > 0f ? (int)((mainShip.flightControlSystem_Small.thrustSpeed / mainShip.speedRating) * 100) : 0;
+                int throttleValue = mainShip.speedRating > 0f
+                    ? (int)((mainShip.flightControlSystem_Small.thrustSpeed / mainShip.speedRating) * 100)
+                    : 0;
 
                 string speed = Mathf.Clamp(speedValue, 0, 999).ToString("000");
-                string throttle = Mathf.Clamp(throttleValue, 0, 999).ToString("000");
+                string throttle = Mathf.Clamp(throttleValue, 0, 999).ToString("000") + "%";
 
                 // The current HUD uses one text box per info button instead of a single
                 // multiline ShipInfo text box, so update both representations.
                 Text speedText = FindTextUnderParent(hud, "InfoButton_Speed");
                 Text throttleText = FindTextUnderParent(hud, "InfoButton_Throttle");
+                Text throttlePercentValue = FindTextByNameUnderParent(hud, "ThrottleStatusRow", "PercentValue");
+                Text weaponText = FindTextUnderParent(hud, "InfoButton_Weapon");
+                Text modeText = FindTextUnderParent(hud, "InfoButton_Mode");
+                Text numberText = FindTextUnderParent(hud, "InfoButton_Number");
+                Text matchSpeedText = FindTextUnderParent(hud, "InfoButton_MatchSpeed");
+                Text wepText = FindTextUnderParent(hud, "InfoButton_WEP");
 
                 if (speedText != null)
                 {
@@ -146,55 +154,63 @@ public static class HudFunctions
                     throttleText.text = throttle;
                 }
 
-                if (shipInfoText == null)
+                if (throttlePercentValue != null)
                 {
-                    return;
+                    throttlePercentValue.text = throttle;
                 }
 
-                string weapponType = mainShip.weaponManagement.weaponType.ToString();
-
-                if (weapponType == "lasers")
+                CacheSystemPowerBars(hud);
+                if (hud.throttleStatusBar != null)
                 {
-                    weapponType = "LSR";
+                    hud.throttleStatusBar.fillAmount = Mathf.Clamp01(throttleValue / 100f);
                 }
 
-                if (weapponType == "ion")
-                {
-                    weapponType = "ION";
-                }
-
-                if (weapponType == "torpedos")
-                {
-                    weapponType = "TRP";
-                }
-
-                if (weapponType == "plasma")
-                {
-                    weapponType = "PLS";
-                }
-
-                string weaponMode = mainShip.weaponManagement.weaponMode.ToString();
-
-                if (weaponMode == "single")
-                {
-                    weaponMode = "SNG";
-                }
-
-                if (weaponMode == "dual")
-                {
-                    weaponMode = "DL";
-                }
-
-                if (weaponMode == "all")
-                {
-                    weaponMode = "ALL";
-                }
-
+                string weapponType = "LSR";
+                string weaponMode = "SNG";
                 string weaponNum = "INF";
 
-                if (mainShip.weaponManagement.weaponType == "torpedoes")
+                if (mainShip.weaponManagement != null)
                 {
-                    weaponNum = mainShip.weaponManagement.torpedoTubes.torpedoNumber.ToString();
+                    weapponType = mainShip.weaponManagement.weaponType.ToString();
+
+                    if (weapponType == "lasers")
+                    {
+                        weapponType = "LSR";
+                    }
+                    else if (weapponType == "ion")
+                    {
+                        weapponType = "ION";
+                    }
+                    else if (weapponType == "torpedos" || weapponType == "torpedoes")
+                    {
+                        weapponType = "TRP";
+                    }
+                    else if (weapponType == "plasma")
+                    {
+                        weapponType = "PLS";
+                    }
+
+                    weaponMode = mainShip.weaponManagement.weaponMode.ToString();
+
+                    if (weaponMode == "single")
+                    {
+                        weaponMode = "SNG";
+                    }
+                    else if (weaponMode == "dual")
+                    {
+                        weaponMode = "DL";
+                    }
+                    else if (weaponMode == "all")
+                    {
+                        weaponMode = "ALL";
+                    }
+
+                    if (mainShip.weaponManagement.weaponType == "torpedos" || mainShip.weaponManagement.weaponType == "torpedoes")
+                    {
+                        weaponNum = mainShip.weaponManagement.torpedoTubes != null
+                            ? mainShip.weaponManagement.torpedoTubes.torpedoNumber.ToString()
+                            : "0";
+                    }
                 }
 
                 string matchSpeed = "OFF";
@@ -209,6 +225,36 @@ public static class HudFunctions
                 if (mainShip.flightControlSystem_Small.wep == true)
                 {
                     wep = "ON";
+                }
+
+                if (weaponText != null)
+                {
+                    weaponText.text = weapponType;
+                }
+
+                if (modeText != null)
+                {
+                    modeText.text = weaponMode;
+                }
+
+                if (numberText != null)
+                {
+                    numberText.text = weaponNum;
+                }
+
+                if (matchSpeedText != null)
+                {
+                    matchSpeedText.text = matchSpeed;
+                }
+
+                if (wepText != null)
+                {
+                    wepText.text = wep;
+                }
+
+                if (shipInfoText == null)
+                {
+                    return;
                 }
 
                 shipInfoText.text =
@@ -256,6 +302,16 @@ public static class HudFunctions
             hud.shieldInsideRear = FindShieldArc(hud, "ShieldInsideRear");
         }
 
+        if (hud.shieldFrontPercentText == null)
+        {
+            hud.shieldFrontPercentText = FindTextByNameUnderParent(hud, "Shield", "ShieldFrontPercent");
+        }
+
+        if (hud.shieldRearPercentText == null)
+        {
+            hud.shieldRearPercentText = FindTextByNameUnderParent(hud, "Shield", "ShieldRearPercent");
+        }
+
         if (hud.shipStatusIcon == null)
         {
             Transform icon = hud.transform.Find("Hud/Shield/ShipIcon");
@@ -291,6 +347,18 @@ public static class HudFunctions
             TintShieldArc(hud.shieldRearOutside, rearFraction);
             TintShieldArc(hud.shieldInsideRear, rearFraction);
 
+            if (hud.shieldFrontPercentText != null)
+            {
+                hud.shieldFrontPercentText.text = Mathf.RoundToInt(frontFraction * 100f) + "%";
+                hud.shieldFrontPercentText.color = StatusColor(frontFraction);
+            }
+
+            if (hud.shieldRearPercentText != null)
+            {
+                hud.shieldRearPercentText.text = Mathf.RoundToInt(rearFraction * 100f) + "%";
+                hud.shieldRearPercentText.color = StatusColor(rearFraction);
+            }
+
             shieldCritical = frontFraction < 0.25f || rearFraction < 0.25f;
         }
         else
@@ -299,6 +367,18 @@ public static class HudFunctions
             TintShieldArc(hud.shieldInsideFront, 0f);
             TintShieldArc(hud.shieldRearOutside, 0f);
             TintShieldArc(hud.shieldInsideRear, 0f);
+
+            if (hud.shieldFrontPercentText != null)
+            {
+                hud.shieldFrontPercentText.text = "0%";
+                hud.shieldFrontPercentText.color = StatusColor(0f);
+            }
+
+            if (hud.shieldRearPercentText != null)
+            {
+                hud.shieldRearPercentText.text = "0%";
+                hud.shieldRearPercentText.color = StatusColor(0f);
+            }
         }
 
         if (hud.shipStatusIcon != null)
@@ -782,6 +862,196 @@ public static class HudFunctions
         {
             laserChargeSlider.value = hud.mainShip.energyManagementSystem.energyWeaponCharge;
         }
+
+        if (hud != null && hud.mainShip != null && hud.mainShip.energyManagementSystem != null && Time.timeScale != 0)
+        {
+            CacheSystemPowerBars(hud);
+
+            EnergyManagementSystem energy = hud.mainShip.energyManagementSystem;
+            if (hud.enginePowerBar != null) hud.enginePowerBar.fillAmount = Mathf.Clamp01(energy.enginePower / 100f);
+            if (hud.laserPowerBar != null) hud.laserPowerBar.fillAmount = Mathf.Clamp01(energy.energyWeaponPower / 100f);
+            if (hud.shieldPowerBar != null) hud.shieldPowerBar.fillAmount = Mathf.Clamp01(energy.shieldPower / 100f);
+            if (hud.wepPowerBar != null) hud.wepPowerBar.fillAmount = Mathf.Clamp01(energy.wepLevel / 100f);
+        }
+    }
+
+    private static void CacheSystemPowerBars(Hud hud)
+    {
+        Transform panel = hud.transform.Find("Hud/EnergyManagement");
+        if (panel == null)
+        {
+            return;
+        }
+
+        if (hud.enginePowerBar == null)
+        {
+            Transform fill = panel.Find("EngineRow/GaugeFill");
+            hud.enginePowerBar = fill != null ? fill.GetComponent<Image>() : null;
+        }
+
+        if (hud.laserPowerBar == null)
+        {
+            Transform fill = panel.Find("LaserRow/GaugeFill");
+            hud.laserPowerBar = fill != null ? fill.GetComponent<Image>() : null;
+        }
+
+        if (hud.shieldPowerBar == null)
+        {
+            Transform fill = panel.Find("ShieldRow/GaugeFill");
+            hud.shieldPowerBar = fill != null ? fill.GetComponent<Image>() : null;
+        }
+
+        if (hud.wepPowerBar == null)
+        {
+            Transform fill = panel.Find("WEPRow/GaugeFill");
+            hud.wepPowerBar = fill != null ? fill.GetComponent<Image>() : null;
+        }
+
+        if (hud.throttleStatusBar == null)
+        {
+            Transform fill = panel.Find("ThrottleStatusRow/GaugeFill");
+            hud.throttleStatusBar = fill != null ? fill.GetComponent<Image>() : null;
+        }
+
+    }
+
+    // Updates the segmented semicircle gauges flanking the flight reticle.
+    public static void DisplayReticleGauges(Hud hud)
+    {
+        if (hud == null || hud.mainShip == null || hud.mainShip.flightControlSystem_Small == null)
+        {
+            return;
+        }
+
+        if (hud.speedGaugeFill == null || hud.laserGaugeFill == null)
+        {
+            // Resolve directly from the prefab hierarchy rather than relying on
+            // DisplayCrosshair having run first; this also works while paused.
+            Transform gaugeRoot = hud.transform.Find("Hud/Crosshair/ReticleGauges");
+            if (gaugeRoot != null)
+            {
+                Transform speedGauge = gaugeRoot.Find("SpeedGauge");
+                Transform laserGauge = gaugeRoot.Find("LaserGauge");
+
+                if (speedGauge != null)
+                {
+                    Transform fill = speedGauge.Find("GaugeFill");
+                    hud.speedGaugeFill = fill != null ? fill.GetComponent<Image>() : null;
+                    hud.speedArcReadout = speedGauge.Find("SpeedReadout") != null
+                        ? speedGauge.Find("SpeedReadout").GetComponent<Text>()
+                        : null;
+                }
+
+                if (laserGauge != null)
+                {
+                    Transform fill = laserGauge.Find("GaugeFill");
+                    hud.laserGaugeFill = fill != null ? fill.GetComponent<Image>() : null;
+                    hud.laserArcReadout = laserGauge.Find("LaserReadout") != null
+                        ? laserGauge.Find("LaserReadout").GetComponent<Text>()
+                        : null;
+                }
+            }
+        }
+
+        if (hud.speedGaugeFill == null || hud.laserGaugeFill == null)
+        {
+            return;
+        }
+
+        Ship ship = hud.mainShip;
+        FlightControlSystem_Small flight = ship.flightControlSystem_Small;
+        Rigidbody shipRigidbody = flight.shipRigidbody != null ? flight.shipRigidbody : ship.GetComponent<Rigidbody>();
+        float currentSpeedKmh = shipRigidbody != null ? shipRigidbody.linearVelocity.magnitude * 3.6f : 0f;
+
+        float maxSpeedRating = Mathf.Max(ship.speedRating, 1f);
+        EnergyManagementSystem energy = ship.energyManagementSystem;
+        if (energy != null)
+        {
+            bool enginePowerMode = energy.powerMode == "reset" || energy.powerMode == "engines";
+            if (enginePowerMode && flight.thrustInput > 0f && energy.wepLevel > 1f)
+            {
+                maxSpeedRating = Mathf.Max(ship.speedRating + ship.wepRating, 1f);
+            }
+            else if (energy.powerMode == "lasers" || energy.powerMode == "shields")
+            {
+                maxSpeedRating = Mathf.Max(ship.speedRating * 0.75f, 1f);
+            }
+        }
+
+        if (ship.wingSystems != null
+            && ship.wingSystems.wingsOpen == false
+            && WingSystemFunctions.HasMovableWings(ship.wingSystems) == true)
+        {
+            maxSpeedRating *= 1.3f;
+        }
+
+        float maxSpeedKmh = Mathf.Max(maxSpeedRating * 3.6f, 1f);
+        float speedFraction = Mathf.Clamp01(currentSpeedKmh / maxSpeedKmh);
+        hud.speedGaugeFill.fillAmount = speedFraction;
+
+        float laserCharge = energy != null ? Mathf.Max(energy.energyWeaponCharge, 0f) : 0f;
+        float laserCapacity = GetLaserChargeCapacity(energy);
+        float laserChargeFraction = Mathf.Clamp01(laserCharge / laserCapacity);
+
+        WeaponManagement weapons = ship.weaponManagement;
+        string weaponLabel = "LSR";
+        bool isTorpedoWeapon = false;
+        if (weapons != null)
+        {
+            if (weapons.weaponType == "ion")
+            {
+                weaponLabel = "ION";
+            }
+            else if (weapons.weaponType == "plasma")
+            {
+                weaponLabel = "PLS";
+            }
+            else if (weapons.weaponType == "torpedos" || weapons.weaponType == "torpedoes")
+            {
+                weaponLabel = "TRP";
+                isTorpedoWeapon = true;
+            }
+        }
+
+        if (isTorpedoWeapon)
+        {
+            int torpedoCount = weapons != null && weapons.torpedoTubes != null
+                ? Mathf.RoundToInt(weapons.torpedoTubes.torpedoNumber)
+                : 0;
+            hud.laserGaugeFill.fillAmount = torpedoCount > 0 ? 1f : 0f;
+
+            if (hud.laserArcReadout != null)
+            {
+                hud.laserArcReadout.text = "TRP\n" + Mathf.Clamp(torpedoCount, 0, 999).ToString("00");
+            }
+        }
+        else
+        {
+            hud.laserGaugeFill.fillAmount = laserChargeFraction;
+
+            if (hud.laserArcReadout != null)
+            {
+                hud.laserArcReadout.text = laserChargeFraction >= 0.99f
+                    ? weaponLabel + "\nREADY"
+                    : weaponLabel + "\n" + Mathf.RoundToInt(laserChargeFraction * 100f).ToString("00") + "%";
+            }
+        }
+
+        if (hud.speedArcReadout != null)
+        {
+            float currentSpeedMs = currentSpeedKmh / 3.6f;
+            hud.speedArcReadout.text = "SPD\n" + Mathf.RoundToInt(currentSpeedMs).ToString("000") + " M/S";
+        }
+    }
+
+    private static float GetLaserChargeCapacity(EnergyManagementSystem energy)
+    {
+        if (energy == null || energy.energyWeaponPower < 50f)
+        {
+            return 25f;
+        }
+
+        return energy.energyWeaponPower == 50f ? 50f : 100f;
     }
 
     //This displays all possible tagets on the heads up display
@@ -1981,6 +2251,42 @@ public static class HudFunctions
         }
 
         return text;
+    }
+
+    //This finds a specific text box by its own GameObject name under a named parent.
+    public static Text FindTextByNameUnderParent(Hud hud, string parentName, string textName)
+    {
+        if (hud == null)
+        {
+            return null;
+        }
+
+        Transform[] allTransforms = hud.transform.GetComponentsInChildren<Transform>(true);
+        Transform parent = null;
+        foreach (Transform tempTransform in allTransforms)
+        {
+            if (tempTransform != null && tempTransform.name == parentName)
+            {
+                parent = tempTransform;
+                break;
+            }
+        }
+
+        if (parent == null)
+        {
+            return null;
+        }
+
+        Text[] texts = parent.GetComponentsInChildren<Text>(true);
+        foreach (Text tempText in texts)
+        {
+            if (tempText != null && tempText.name == textName)
+            {
+                return tempText;
+            }
+        }
+
+        return null;
     }
 
     //This finds a specific canvas group by its exact name (FindCanvasGroup uses Contains,

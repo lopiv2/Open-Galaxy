@@ -33,11 +33,26 @@ public class Hud : MonoBehaviour
     [HideInInspector] public Image crosshairLockedImage;
     [HideInInspector] public Text autoaimLabel;
 
+    // Segmented speed and laser-charge arcs around the flight reticle.
+    [HideInInspector] public Image speedGaugeFill;
+    [HideInInspector] public Image laserGaugeFill;
+    [HideInInspector] public Text speedArcReadout;
+    [HideInInspector] public Text laserArcReadout;
+
+    // Horizontal system-power bars in the EnergyManagement panel.
+    [HideInInspector] public Image enginePowerBar;
+    [HideInInspector] public Image laserPowerBar;
+    [HideInInspector] public Image shieldPowerBar;
+    [HideInInspector] public Image wepPowerBar;
+    [HideInInspector] public Image throttleStatusBar;
+
     //Shield status gauge (top-right arc ring + ship silhouette, cached at runtime)
     [HideInInspector] public Image shieldFrontOutside;
     [HideInInspector] public Image shieldInsideFront;
     [HideInInspector] public Image shieldRearOutside;
     [HideInInspector] public Image shieldInsideRear;
+    [HideInInspector] public Text shieldFrontPercentText;
+    [HideInInspector] public Text shieldRearPercentText;
     [HideInInspector] public Image shipStatusIcon;
     [HideInInspector] public string shipStatusIconType;
 
@@ -92,6 +107,7 @@ public class Hud : MonoBehaviour
         HudFunctions.DisplayShipPreview(this);
         HudFunctions.DisplayTargetInformation(this);
         HudFunctions.DisplayCrosshair(this);
+        HudFunctions.DisplayReticleGauges(this);
         HudFunctions.DisplayInterceptPoint(this);
         HudFunctions.DisplayWaypoint(this);
         HudFunctions.DisplayShieldWarning(this);

@@ -296,6 +296,17 @@ public static class GalaxySaveManager
 
         pendingApply = data;
         GalaxyModeFunctions.StartGalaxyMode(pendingApply.planet);
+
+        // StartGalaxyMode emits "new_game_started", whose RPG handler resets
+        // the profile to the starter kit. Re-apply the loaded snapshot after
+        // the (synchronous) emit so Continue never loses XP/credits/inventory.
+        try
+        {
+            if (RpgSnapshotConsumer != null)
+                RpgSnapshotConsumer(data.rpgJson ?? "");
+        }
+        catch (Exception) { }
+
         EnsureApplier();
     }
 

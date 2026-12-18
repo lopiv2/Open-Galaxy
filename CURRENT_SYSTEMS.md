@@ -1,5 +1,7 @@
 # CURRENT_SYSTEMS.md — Milestone 00 (what exists, file by file)
 
+> **Nota de vigencia (2026-12-18):** snapshot histórico del Milestone 00 en `865b6af9`. Para el estado actual en HEAD `3be7af84` (capa RPG M01–M03 y entregables H0) ver [`AUDIT.md`](AUDIT.md).
+
 Conventions: `Functions` suffix = static logic; plain name = `MonoBehaviour` state holder.
 Data lives in `Assets/Resources/files/*.json` (+ `terrainData/<Planet>.json`), parsed with `JsonUtility`.
 All paths relative to repo root unless marked absolute.

@@ -1,5 +1,7 @@
 # PROJECT_AUDIT.md — Milestone 00 (Open Galaxy RPG)
 
+> **Nota de vigencia (2026-12-18):** este documento es el snapshot histórico del Milestone 00 en `865b6af9`. El estado actual en HEAD `3be7af84` (incluye capa RPG M01–M03) está en [`AUDIT.md`](AUDIT.md); entregables H0: `UPSTREAM_DIFF.md`, `MISSION_EDITOR_AUDIT.md`, `BASELINE.md` y `ASSET_LICENSES.md`/`.csv`.
+
 Date: 2026-12-10. Scope: full repository at `G:\Unity Projects\Open-Galaxy`, branch `main`, HEAD `865b6af9`.
 Rule for this milestone: **no gameplay modifications** — audit and docs only.
 

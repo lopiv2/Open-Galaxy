@@ -571,6 +571,11 @@ public static class AudioFunctions
     //This returns an audio source connected to the designated mixer group
     public static void ConnectAudioMixerGroup(Audio audioManager, AudioSource audioSource, string audioGroup)
     {
+        // The manager/source can already be destroyed while ships finish their
+        // Update during mission unload; never let engine noise throw.
+        if (audioManager == null || audioSource == null)
+            return;
+
         if (audioManager.audioMixer != null)
         {
             AudioMixerGroup[] groups = audioManager.audioMixer.FindMatchingGroups(audioGroup);

@@ -1614,7 +1614,14 @@ public static class HudFunctions
 
         CanvasGroup waypoint = FindCanvasGroup("Waypoint");
 
-        if (hud.waypointActive == true & hud.scene != null)
+        // During scene/mission preload the HUD exists before its Waypoint
+        // group (or before any ship), so bail out instead of throwing.
+        if (waypoint == null)
+        {
+            return;
+        }
+
+        if (hud.waypointActive == true & hud.scene != null & hud.mainShip != null)
         {
             GameObject waypointObject = hud.scene.waypointObject;
             Text waypointTitle = FindText("WaypointTitle");

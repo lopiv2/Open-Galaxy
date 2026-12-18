@@ -81,7 +81,7 @@ public static class ShieldVisualFunctions
 
         //This gets the ship scripts
         shieldVisual.ship = shieldVisual.GetComponent<Ship>();
-        shieldVisual.largeShip = shieldVisual.GetComponent<LargeShip>();
+        shieldVisual.largeShip = shieldVisual.GetComponent<FlightControlSystem_Large>();
 
         if (shieldVisual.ship == null && shieldVisual.largeShip == null)
         {
@@ -95,10 +95,10 @@ public static class ShieldVisualFunctions
             shieldVisual.shieldType = shieldVisual.ship.shieldType;
             shieldVisual.maxShieldLevel = shieldVisual.ship.shieldRating;
         }
-        else if (shieldVisual.largeShip != null)
+        else if (shieldVisual.largeShip != null && shieldVisual.largeShip.ship != null)
         {
-            shieldVisual.shieldType = shieldVisual.largeShip.shieldType;
-            shieldVisual.maxShieldLevel = shieldVisual.largeShip.shieldRating;
+            shieldVisual.shieldType = shieldVisual.largeShip.ship.shieldType;
+            shieldVisual.maxShieldLevel = shieldVisual.largeShip.ship.shieldRating;
         }
 
         if (shieldVisual.maxShieldLevel < 0) { shieldVisual.maxShieldLevel = 0; }
@@ -470,9 +470,9 @@ public static class ShieldVisualFunctions
         {
             level = shieldVisual.largeShip.shieldLevel;
 
-            if (shieldVisual.largeShip.shieldRating > 0)
+            if (shieldVisual.largeShip.ship != null && shieldVisual.largeShip.ship.shieldRating > 0)
             {
-                rating = shieldVisual.largeShip.shieldRating;
+                rating = shieldVisual.largeShip.ship.shieldRating;
             }
         }
 
@@ -537,6 +537,13 @@ public static class ShieldVisualFunctions
         if (Mathf.Abs(shieldVisual.intensity - shieldVisual.pushedIntensity) <= 0.002f) { return; }
 
         shieldVisual.pushedIntensity = shieldVisual.intensity;
+
+        // Setup may have bailed out before creating the block (refs not ready
+        // yet during ship loading); create it lazily instead of throwing.
+        if (shieldVisual.propertyBlock == null)
+        {
+            shieldVisual.propertyBlock = new MaterialPropertyBlock();
+        }
 
         Color innerTint = new Color(innerColour.r, innerColour.g, innerColour.b, shieldVisual.intensity);
         Color outerTint = new Color(outerColour.r, outerColour.g, outerColour.b, shieldVisual.intensity);

@@ -85,6 +85,8 @@ M  Assets/Scripts/Weapons/TorpedoSystemFunctions.cs
 
 `cockpit.mat`, `windows.mat`, `AudioFunctions.cs`, `HudFunctions.cs`, `HudFunctions_Old.cs`, `OGInputFunctions.cs`, `MissionFunctions.cs`, `OGCameraFunctions.cs`, `SceneFunctions.cs`, `OGSettingsFunctions.cs`, `DockingFunctions.cs`, `LargeShip/LargeShipFunctions.cs` (eliminado en upstream, modificado en fork), `DamageSystemFunctions.cs`, `EnergyWeaponFunctions.cs`, `LaserTurretFunctions.cs`, `TorpedoSystemFunctions.cs`.
 
+> **Estado (2026-12-18):** los 4 commits están integrados en la rama local `upstream-sync` (integrados sobre `main` vía fast-forward, sin push): cherry-picks de `1e910e98`, `e96757ea`, `69dbc43f` y `3c642b3` con resolución de conflictos en `AudioFunctions`, `TargetingSystemFunctions` y `cockpit.mat`, más adaptaciones del fork a la nueva arquitectura (`Ship` + `FlightControlSystem_Large`/`FlightControlAI_Large`) en HUD, `ShieldVisual(s)`, `GalaxyModeFunctions`, `GalaxyPlanetEntry` y `CombatTestTool`, con guards de nulos en `EnergyManagementSystemFunctions.GetInput` y `ShieldVisualFunctions.UpdateIntensity`. Verificado: compilación limpia y smoke de combate capital/beacon sin errores nuevos.
+
 ## 4. Recomendación
 
 - **No hacer merge ciego** de upstream `main`: el refactor de naves (`3c642b3`) choca con Galaxy Mode/RPG y con la capa de daño/hostilidad del fork; además el fork depende de `Ship.cs`, `DamageSystemFunctions`, `TargetingSystemFunctions`, `MissionFunctions`, etc.

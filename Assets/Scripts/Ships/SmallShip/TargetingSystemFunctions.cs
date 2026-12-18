@@ -246,7 +246,9 @@ public static class TargetingSystemFunctions
 
                             if (targetSmallShip != null)
                             {
-                                numberTargetting = targetSmallShip.targetingSystem.numberTargeting;
+                                // Large ships share the Ship component but have
+                                // no TargetingSystem of their own.
+                                numberTargetting = targetSmallShip.targetingSystem != null ? targetSmallShip.targetingSystem.numberTargeting : 0;
                                 isHostile = GetHostility(targetSmallShip, targetSmallShip.allegiance);
                             }
                             else if (targetLargeShip != null)

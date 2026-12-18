@@ -5,6 +5,12 @@ public static class EnergyManagementSystemFunctions
     //This gets the input for the energy management system
     public static void GetInput(EnergyManagementSystem energyManagementSystem)
     {
+        // Ship/OGInput refs are wired during ship loading; skip until ready.
+        if (energyManagementSystem.ship == null || energyManagementSystem.ship.ogInput == null)
+        {
+            return;
+        }
+
         if (energyManagementSystem.ship.isAI == false)
         {
             energyManagementSystem.powerToShields = energyManagementSystem.ship.ogInput.powerToShields;

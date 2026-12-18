@@ -530,16 +530,16 @@ public static class HudFunctions
             return ship.allegiance;
         }
 
-        LargeShip largeShip = target.GetComponent<LargeShip>();
+        FlightControlSystem_Large largeShip = target.GetComponent<FlightControlSystem_Large>();
 
         if (largeShip == null)
         {
-            largeShip = target.GetComponentInChildren<LargeShip>();
+            largeShip = target.GetComponentInChildren<FlightControlSystem_Large>();
         }
 
-        if (largeShip != null)
+        if (largeShip != null && largeShip.ship != null)
         {
-            return largeShip.allegiance;
+            return largeShip.ship.allegiance;
         }
 
         return null;
@@ -1394,7 +1394,7 @@ public static class HudFunctions
         if (hud.mainShip != null)
         {
             Ship targetShip = hud.mainShip.targetingSystem.targetShip;
-            LargeShip targetLargeShip = hud.mainShip.targetingSystem.targetLargeShip;
+            Ship targetLargeShip = hud.mainShip.targetingSystem.targetLargeShip;
             GameObject target = hud.mainShip.targetingSystem.target;
 
             //Get references (missing widgets are tolerated: the rest still updates)
@@ -1429,32 +1429,45 @@ public static class HudFunctions
                 SetTargetFrame(hud, TargetRelation(hud, targetShip.allegiance));
                 if (targetFaction_text != null) targetFaction_text.text = targetShip.allegiance.ToUpper();
 
+                // Large ships now arrive through the Ship branch too: their
+                // levels live on FlightControlSystem_Large, not on an
+                // EnergyManagementSystem (small ships only).
+                FlightControlSystem_Large targetFlight = targetShip.flightControlSystem_Large;
+                float targetShieldLevel = targetShip.energyManagementSystem != null ? targetShip.energyManagementSystem.shieldLevel : (targetFlight != null ? targetFlight.shieldLevel : 0f);
+                float targetHullLevel = targetShip.energyManagementSystem != null ? targetShip.energyManagementSystem.hullLevel : (targetFlight != null ? targetFlight.hullLevel : 0f);
+                float targetSystemsLevel = targetShip.energyManagementSystem != null ? targetShip.energyManagementSystem.systemsLevel : (targetFlight != null ? targetFlight.systemsLevel : 0f);
+
                 if (targetShield != null)
                 {
                     targetShield.maxValue = Mathf.Max(targetShip.shieldRating, 1);
-                    targetShield.value = targetShip.energyManagementSystem.shieldLevel;
+                    targetShield.value = targetShieldLevel;
                 }
 
                 if (targetHull != null)
                 {
                     targetHull.maxValue = Mathf.Max(targetShip.hullRating, 1);
-                    targetHull.value = targetShip.energyManagementSystem.hullLevel;
+                    targetHull.value = targetHullLevel;
                 }
 
                 if (targetSystems != null)
                 {
                     targetSystems.maxValue = Mathf.Max(targetShip.systemsRating, 1);
-                    targetSystems.value = targetShip.energyManagementSystem.systemsLevel;
+                    targetSystems.value = targetSystemsLevel;
                 }
 
                 //This updates the holographic stats text with the real target levels
                 if (targetStats_text != null)
                 {
-                    targetStats_text.text = "SHD " + targetShip.energyManagementSystem.shieldLevel.ToString("000") + " HULL " + targetShip.energyManagementSystem.hullLevel.ToString("000") + " SYS " + targetShip.energyManagementSystem.systemsLevel.ToString("000");
+                    targetStats_text.text = "SHD " + targetShieldLevel.ToString("000") + " HULL " + targetHullLevel.ToString("000") + " SYS " + targetSystemsLevel.ToString("000");
                 }
             }
             else if (targetLargeShip != null)
             {
+                FlightControlSystem_Large largeFlight = targetLargeShip.flightControlSystem_Large;
+                float largeShieldLevel = largeFlight != null ? largeFlight.shieldLevel : 0f;
+                float largeHullLevel = largeFlight != null ? largeFlight.hullLevel : 0f;
+                float largeSystemsLevel = largeFlight != null ? largeFlight.systemsLevel : 0f;
+
                 //Large ships (stations, buoys, capitals) also need the distance readout.
                 if (targetName_text != null) targetName_text.text = targetLargeShip.name.ToUpper();
                 if (targetCargo_text != null) targetCargo_text.text = targetLargeShip.cargo.ToUpper();
@@ -1466,25 +1479,25 @@ public static class HudFunctions
                 if (targetShield != null)
                 {
                     targetShield.maxValue = Mathf.Max(targetLargeShip.shieldRating, 1);
-                    targetShield.value = targetLargeShip.shieldLevel;
+                    targetShield.value = largeShieldLevel;
                 }
 
                 if (targetHull != null)
                 {
                     targetHull.maxValue = Mathf.Max(targetLargeShip.hullRating, 1);
-                    targetHull.value = targetLargeShip.hullLevel;
+                    targetHull.value = largeHullLevel;
                 }
 
                 if (targetSystems != null)
                 {
                     targetSystems.maxValue = Mathf.Max(targetLargeShip.systemsRating, 1);
-                    targetSystems.value = targetLargeShip.systemsLevel;
+                    targetSystems.value = largeSystemsLevel;
                 }
 
                 //This updates the holographic stats text with the real target levels
                 if (targetStats_text != null)
                 {
-                    targetStats_text.text = "SHD " + targetLargeShip.shieldLevel.ToString("000") + " HULL " + targetLargeShip.hullLevel.ToString("000") + " SYS " + targetLargeShip.systemsLevel.ToString("000");
+                    targetStats_text.text = "SHD " + largeShieldLevel.ToString("000") + " HULL " + largeHullLevel.ToString("000") + " SYS " + largeSystemsLevel.ToString("000");
                 }
             }
             else if (target != null && target.activeSelf == true)

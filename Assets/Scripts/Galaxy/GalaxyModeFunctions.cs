@@ -597,13 +597,17 @@ public static class GalaxyModeFunctions
 
         if (beacon != null)
         {
-            LargeShip largeShip = beacon.GetComponent<LargeShip>();
+            Ship beaconShip = beacon.GetComponent<Ship>();
+            FlightControlSystem_Large beaconFlight = beacon.GetComponent<FlightControlSystem_Large>();
 
-            if (largeShip != null)
+            if (beaconShip != null)
             {
                 // Neutral marker: no drift, no AI, cannot be destroyed.
-                largeShip.shipClass = "buoy";
-                largeShip.invincible = true;
+                beaconShip.shipClass = "buoy";
+                if (beaconFlight != null)
+                    beaconFlight.invincible = true;
+                else if (beaconShip.damageSystem != null)
+                    beaconShip.damageSystem.invincible = true;
             }
 
             HudFunctions.AddToMissionLog("Descent beacon deployed - target it with R");

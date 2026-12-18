@@ -6,7 +6,7 @@ public class ShieldVisual : MonoBehaviour
 {
     [Header("Shield State")]
     public Ship ship;
-    public LargeShip largeShip;
+    public FlightControlSystem_Large largeShip;
     public string shieldType = "default";
     public float maxShieldLevel = 100;
     public float shieldFraction = 1;

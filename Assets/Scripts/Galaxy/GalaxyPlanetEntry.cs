@@ -292,7 +292,7 @@ public class GalaxyPlanetEntry : MonoBehaviour
             return null;
         }
 
-        foreach (LargeShip largeShip in scene.largeShips)
+        foreach (Ship largeShip in scene.largeShips)
         {
             if (largeShip == null || largeShip.gameObject == null)
             {

@@ -241,27 +241,29 @@ public static class CombatTestTool
             // Nave capital: la IA de naves grandes anade sus etiquetas por defecto
             // al arrancar, asi que se marca como iniciada y se configuran a mano.
             // Las etiquetas nospeed / norotation la dejan quieta en el sitio.
-            LargeShip largeShip = targetGO.GetComponent<LargeShip>();
+            FlightControlAI_Large flightAI = targetGO.GetComponent<FlightControlAI_Large>();
+            FlightControlSystem_Large flightLarge = targetGO.GetComponent<FlightControlSystem_Large>();
 
-            if (largeShip != null)
+            if (flightAI != null)
             {
-                largeShip.aiStarted = true;
-                largeShip.aiTags = new List<string>();
-                largeShip.aiTargetingMode = "veryhigh";
-                largeShip.target = scene.mainShip;
+                flightAI.aiStarted = true;
+                flightAI.aiTags = new List<string>();
+                flightAI.aiTargetingMode = "veryhigh";
+                if (flightLarge != null)
+                    flightLarge.target = scene.mainShip;
 
-                LargeShipAIFunctions.AddTag(largeShip, "nospeed");
-                LargeShipAIFunctions.AddTag(largeShip, "norotation");
+                FlightControlAI_LargeFunctions.AddTag(flightAI, "nospeed");
+                FlightControlAI_LargeFunctions.AddTag(flightAI, "norotation");
 
                 if (enemyAI == true)
                 {
-                    LargeShipAIFunctions.AddTag(largeShip, "large_multipletargets_all");
-                    LargeShipAIFunctions.AddTag(largeShip, "small_multipletargets_all");
+                    FlightControlAI_LargeFunctions.AddTag(flightAI, "large_multipletargets_all");
+                    FlightControlAI_LargeFunctions.AddTag(flightAI, "small_multipletargets_all");
                 }
                 else
                 {
-                    LargeShipAIFunctions.AddTag(largeShip, "large_noweapons");
-                    LargeShipAIFunctions.AddTag(largeShip, "small_noweapons");
+                    FlightControlAI_LargeFunctions.AddTag(flightAI, "large_noweapons");
+                    FlightControlAI_LargeFunctions.AddTag(flightAI, "small_noweapons");
                 }
             }
 
@@ -362,12 +364,12 @@ public static class CombatTestTool
                     }
 
                     Ship ship = shipGO.GetComponent<Ship>();
-                    LargeShip largeShip = shipGO.GetComponent<LargeShip>();
+                    FlightControlSystem_Large largeShip = shipGO.GetComponent<FlightControlSystem_Large>();
 
                     bool isEnemyShip = false;
 
                     if (ship != null & ship.allegiance == EnemyAllegiance) { isEnemyShip = true; }
-                    if (largeShip != null & largeShip.allegiance == EnemyAllegiance) { isEnemyShip = true; }
+                    if (largeShip != null & largeShip.ship != null & largeShip.ship.allegiance == EnemyAllegiance) { isEnemyShip = true; }
 
                     if (isEnemyShip == false) { continue; }
                     if (shipGO == scene.mainShip) { continue; }
@@ -496,11 +498,12 @@ public static class CombatTestTool
                 GUILayout.Label("  escudo visual: " + ShieldVisualState(ship.gameObject), style);
             }
 
-            LargeShip largeShip = shipGO.GetComponent<LargeShip>();
+            FlightControlSystem_Large largeShip = shipGO.GetComponent<FlightControlSystem_Large>();
 
             if (largeShip != null)
             {
-                GUILayout.Label("  hull " + largeShip.hullLevel.ToString("0") + "/" + largeShip.hullRating.ToString("0") + "   shield " + largeShip.shieldLevel.ToString("0") + "/" + largeShip.shieldRating.ToString("0"), style);
+                Ship largeShipData = largeShip.ship != null ? largeShip.ship : shipGO.GetComponent<Ship>();
+                GUILayout.Label("  hull " + largeShip.hullLevel.ToString("0") + "/" + (largeShipData != null ? largeShipData.hullRating : 0).ToString("0") + "   shield " + largeShip.shieldLevel.ToString("0") + "/" + (largeShipData != null ? largeShipData.shieldRating : 0).ToString("0"), style);
                 GUILayout.Label("  escudo frente " + largeShip.frontShieldLevel.ToString("0") + "   atras " + largeShip.rearShieldLevel.ToString("0"), style);
                 GUILayout.Label("  escudo visual: " + ShieldVisualState(largeShip.gameObject), style);
             }

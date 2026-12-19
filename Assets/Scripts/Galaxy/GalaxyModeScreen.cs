@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
 // Pantalla dedicada de Modo Galaxia (fuera del MainMenu de listas).
@@ -16,6 +18,10 @@ public class GalaxyModeScreen : MonoBehaviour
 {
     public static GalaxyModeScreen Instance { get; private set; }
     public static bool IsOpen { get { return Instance != null; } }
+    public static bool IsWorldOverlayOpen
+    {
+        get { return Instance != null && Instance.worldOverlay; }
+    }
 
     // Gris de fondo de los botones del MainMenu (ContentButton02/GameButton02).
     private static readonly Color ButtonGray = new Color(0.4716981f, 0.4657648f, 0.4657648f, 1f);
@@ -27,6 +33,13 @@ public class GalaxyModeScreen : MonoBehaviour
     private ScrollRect scroll;
     private GameObject content;
     private float savedScroll = 1f;
+
+    // In-game variant (Galaxy Mode destroys MainMenu): own overlay canvas.
+    private bool worldOverlay;
+    private GameObject worldCanvas;
+    private float previousTimeScale = 1f;
+    private bool previousCursorVisible;
+    private CursorLockMode previousCursorLock;
 
     // Optional custom builder: other MainMenu-style screens (trade, missions)
     // reuse this shell/helpers instead of duplicating the style code.
@@ -43,6 +56,107 @@ public class GalaxyModeScreen : MonoBehaviour
     public static void OpenCustom(string rootName, System.Action<GalaxyModeScreen> build)
     {
         OpenInternal(string.IsNullOrEmpty(rootName) ? "GalaxyModeScreen" : rootName, build);
+    }
+
+    // In-game overlay: Galaxy Mode destroys the MainMenu, so this builds the
+    // same MainMenu-styled shell under its own Canvas and pauses/uncaps the
+    // cursor while the screen is open.
+    public static bool OpenWorldCustom(string rootName, System.Action<GalaxyModeScreen> build)
+    {
+        if (Instance != null)
+        {
+            if (Instance.worldOverlay)
+                return false;
+            Close();
+        }
+
+        string safeName = string.IsNullOrEmpty(rootName) ? "GalaxyModeScreen" : rootName;
+
+        // Limpia restos (p. ej. tras un domain reload en el editor en play).
+        GameObject oldCanvas = GameObject.Find(safeName + "Canvas");
+        if (oldCanvas != null)
+            Destroy(oldCanvas);
+
+        EnsureEventSystem();
+
+        GameObject canvasGO = new GameObject(safeName + "Canvas");
+        Canvas canvas = canvasGO.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 900;
+
+        // Match the MainMenu canvas (800x600, Shrink): the shell reuses the
+        // menu button prefabs and TIE-Wing sizes, so a 1920x1080 reference
+        // rendered the whole world overlay at half scale and unreadably small.
+        CanvasScaler scaler = canvasGO.AddComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(800f, 600f);
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Shrink;
+        scaler.matchWidthOrHeight = 0f;
+        canvasGO.AddComponent<GraphicRaycaster>();
+
+        GameObject root = new GameObject(safeName);
+        root.transform.SetParent(canvasGO.transform, false);
+
+        RectTransform rootRT = root.AddComponent<RectTransform>();
+        rootRT.anchorMin = Vector2.zero;
+        rootRT.anchorMax = Vector2.one;
+        rootRT.offsetMin = Vector2.zero;
+        rootRT.offsetMax = Vector2.zero;
+        rootRT.localScale = Vector3.one;
+
+        Image dim = root.AddComponent<Image>();
+        dim.color = new Color(0f, 0f, 0f, 0.72f);
+
+        GalaxyModeScreen screen = root.AddComponent<GalaxyModeScreen>();
+        screen.worldOverlay = true;
+        screen.worldCanvas = canvasGO;
+        screen.customBuild = build;
+        screen.menuFont = FindMenuFont();
+        screen.previousTimeScale = Time.timeScale;
+        screen.previousCursorVisible = Cursor.visible;
+        screen.previousCursorLock = Cursor.lockState;
+
+        Instance = screen;
+        screen.BuildShell(root);
+        screen.BuildContent();
+
+        Time.timeScale = 0f;
+        Cursor.visible = true;
+        Cursor.lockState = CursorLockMode.None;
+        return true;
+    }
+
+    private static void EnsureEventSystem()
+    {
+        EventSystem es = UnityEngine.Object.FindAnyObjectByType<EventSystem>();
+        if (es == null)
+        {
+            GameObject go = new GameObject("EventSystem");
+            es = go.AddComponent<EventSystem>();
+            if (go.GetComponent<InputSystemUIInputModule>() == null)
+                go.AddComponent<InputSystemUIInputModule>();
+        }
+        else if (es.GetComponent<InputSystemUIInputModule>() == null)
+        {
+            es.gameObject.AddComponent<InputSystemUIInputModule>();
+        }
+    }
+
+    private static Font FindMenuFont()
+    {
+        try
+        {
+            GameObject prefab = Resources.Load<GameObject>(OGGetAddress.menubuttons + "ContentButton02");
+            if (prefab != null)
+            {
+                Text text = prefab.GetComponentInChildren<Text>(true);
+                if (text != null && text.font != null)
+                    return text.font;
+            }
+        }
+        catch (System.Exception) { }
+
+        return null;
     }
 
     private static void OpenInternal(string rootName, System.Action<GalaxyModeScreen> build)
@@ -120,6 +234,18 @@ public class GalaxyModeScreen : MonoBehaviour
         GalaxyModeScreen screen = Instance;
         Instance = null;
 
+        if (screen != null && screen.worldOverlay)
+        {
+            GameObject canvas = screen.worldCanvas;
+            RestoreWorldOverlayState(screen);
+
+            if (canvas != null)
+                Destroy(canvas);
+            else if (screen.gameObject != null)
+                Destroy(screen.gameObject);
+            return;
+        }
+
         MainMenu mainMenu = MainMenuFunctions.GetMainMenu();
 
         if (mainMenu != null && mainMenu.menu_cg != null)
@@ -135,6 +261,17 @@ public class GalaxyModeScreen : MonoBehaviour
         }
     }
 
+    private static void RestoreWorldOverlayState(GalaxyModeScreen screen)
+    {
+        if (screen == null)
+            return;
+
+        screen.worldCanvas = null;
+        Time.timeScale = screen.previousTimeScale > 0f ? screen.previousTimeScale : 1f;
+        Cursor.visible = screen.previousCursorVisible;
+        Cursor.lockState = screen.previousCursorLock;
+    }
+
     public static void Refresh()
     {
         if (Instance != null)
@@ -143,11 +280,31 @@ public class GalaxyModeScreen : MonoBehaviour
         }
     }
 
+    private void Update()
+    {
+        // World overlays only exist while walking on a planet (or its ship
+        // is there). Leaving the planet/unloading closes the overlay cleanly.
+        if (worldOverlay && GalaxyPlanetEntry.IsOnPlanet == false
+            && GalaxyPlanetEntry.IsTransitioning == false)
+        {
+            Close();
+        }
+    }
+
     private void OnDestroy()
     {
         if (Instance == this)
         {
             Instance = null;
+        }
+
+        if (worldOverlay)
+        {
+            GameObject canvas = worldCanvas;
+            worldCanvas = null;
+            RestoreWorldOverlayState(this);
+            if (canvas != null)
+                Destroy(canvas);
         }
     }
 
@@ -636,22 +793,29 @@ public class GalaxyModeScreen : MonoBehaviour
 
     // Instancia un prefab de botón del MainMenu (misma fuente TIE-Wing,
     // texto blanco, fondo gris). La selección se indica en informationRight.
-    private void NewMenuButton(string prefabName, string name, string desc,
-        string right, UnityAction onClick)
+    private GameObject FindButtonPrefab(string prefabName)
     {
-        GameObject go = null;
-
         if (mainMenu != null && mainMenu.buttons != null)
         {
             foreach (GameObject b in mainMenu.buttons)
             {
                 if (b != null && b.name == prefabName)
-                {
-                    go = Instantiate(b);
-                    break;
-                }
+                    return b;
             }
         }
+
+        try { return Resources.Load<GameObject>(OGGetAddress.menubuttons + prefabName); }
+        catch (System.Exception) { return null; }
+    }
+
+    private void NewMenuButton(string prefabName, string name, string desc,
+        string right, UnityAction onClick)
+    {
+        GameObject go = null;
+        GameObject prefab = FindButtonPrefab(prefabName);
+
+        if (prefab != null)
+            go = Instantiate(prefab);
 
         if (go == null)
         {
@@ -740,7 +904,7 @@ public class GalaxyModeScreen : MonoBehaviour
         layout.childForceExpandHeight = false;
 
         LayoutElement element = row.AddComponent<LayoutElement>();
-        element.minHeight = 34f;
+        element.minHeight = 40f;
         element.flexibleWidth = 1f;
 
         return row;
@@ -753,33 +917,27 @@ public class GalaxyModeScreen : MonoBehaviour
 
         Text text = go.GetComponent<Text>();
         text.text = label;
-        text.fontSize = 14;
+        text.fontSize = 17;
         text.fontStyle = FontStyle.Bold;
         text.color = Color.white;
         text.alignment = TextAnchor.MiddleLeft;
+        text.horizontalOverflow = HorizontalWrapMode.Overflow;
         ApplyMenuFont(text);
 
         LayoutElement element = go.AddComponent<LayoutElement>();
-        element.minWidth = 110f;
+        element.minWidth = 160f;
+        element.preferredWidth = Mathf.Max(160f, (label != null ? label.Length : 0) * 10f);
         element.flexibleWidth = 0f;
-        element.minHeight = 30f;
+        element.minHeight = 34f;
     }
 
     private void NewRowButton(GameObject row, string label, UnityAction onClick)
     {
         GameObject go = null;
+        GameObject prefab = FindButtonPrefab("ContentButton02");
 
-        if (mainMenu != null && mainMenu.buttons != null)
-        {
-            foreach (GameObject b in mainMenu.buttons)
-            {
-                if (b != null && b.name == "ContentButton02")
-                {
-                    go = Instantiate(b);
-                    break;
-                }
-            }
-        }
+        if (prefab != null)
+            go = Instantiate(prefab);
 
         if (go == null)
         {
@@ -832,8 +990,8 @@ public class GalaxyModeScreen : MonoBehaviour
         }
 
         element.flexibleWidth = 1f;
-        element.minHeight = 30f;
-        element.preferredHeight = 30f;
+        element.minHeight = 34f;
+        element.preferredHeight = 34f;
 
         Button button = go.GetComponent<Button>();
 
@@ -966,7 +1124,7 @@ public class GalaxyModeScreen : MonoBehaviour
 
         Text text = go.GetComponent<Text>();
         text.text = title;
-        text.fontSize = 18;
+        text.fontSize = 22;
         text.fontStyle = FontStyle.Bold;
         text.color = Color.white;
         text.alignment = TextAnchor.MiddleCenter;
@@ -974,7 +1132,7 @@ public class GalaxyModeScreen : MonoBehaviour
 
         LayoutElement element = go.AddComponent<LayoutElement>();
         element.flexibleWidth = 1f;
-        element.minHeight = 34f;
+        element.minHeight = 40f;
     }
 
     // Nota informativa estilo MenuMessage: TIE-Wing blanca centrada.
@@ -985,14 +1143,14 @@ public class GalaxyModeScreen : MonoBehaviour
 
         Text text = go.GetComponent<Text>();
         text.text = message;
-        text.fontSize = 11;
+        text.fontSize = 15;
         text.color = Color.white;
         text.alignment = TextAnchor.MiddleCenter;
         ApplyMenuFont(text);
 
         LayoutElement element = go.AddComponent<LayoutElement>();
         element.flexibleWidth = 1f;
-        element.minHeight = 24f;
+        element.minHeight = 30f;
     }
 
     private void ApplyMenuFont(Text text)

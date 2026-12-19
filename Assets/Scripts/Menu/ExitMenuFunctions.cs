@@ -8,7 +8,8 @@ public static class ExitMenuFunctions
     //This display the exit menu
     public static void DisplayExitMenu(bool isDisplaying)
     {
-        GameObject exitMenu = GameObject.Find("ExitMenu");
+        ExitMenu existing = GameObject.FindAnyObjectByType<ExitMenu>(FindObjectsInactive.Include);
+        GameObject exitMenu = existing != null ? existing.gameObject : null;
 
         bool videoIsPlaying = OGVideoPlayerFunctions.VideoIsPlaying();
 
@@ -26,10 +27,15 @@ public static class ExitMenuFunctions
 
                 if (exitMenu != null)
                 {
+                    if (exitMenu.activeSelf == false)
+                        exitMenu.SetActive(true);
+
                     MissionFunctions.PauseGame(false);
 
                     //This selects the button for when players are using the controller
-                    exitMenu.GetComponentInChildren<Button>().Select();
+                    Button firstButton = exitMenu.GetComponentInChildren<Button>();
+                    if (firstButton != null)
+                        firstButton.Select();
                 }
             }
             else
@@ -41,6 +47,19 @@ public static class ExitMenuFunctions
 
                 MissionFunctions.ResumeGame();
             }
+        }
+    }
+
+    // Removes active and inactive exit menus (old mission/session leftovers).
+    public static void DestroyAllExitMenus()
+    {
+        ExitMenu[] menus = GameObject.FindObjectsByType<ExitMenu>(
+            FindObjectsInactive.Include, FindObjectsSortMode.None);
+
+        foreach (ExitMenu menu in menus)
+        {
+            if (menu != null)
+                GameObject.Destroy(menu.gameObject);
         }
     }
 }

@@ -26,6 +26,8 @@ public static class MissionFunctions
         MissionManager missionManager = missionManagerGO.AddComponent<MissionManager>();
 
         missionManager.missionAddress = missionAddress;
+        ExitMenuFunctions.DestroyAllExitMenus();
+        missionManager.pressedTime = Time.time + 0.5f;
 
         //This loads the Json file
         TextAsset missionDataFile = new TextAsset();
@@ -103,6 +105,7 @@ public static class MissionFunctions
         DisplayLoadingScreen(missionName, false);
 
         //This sets the mission manager to running
+        missionManager.pressedTime = Time.time + 0.5f;
         missionManager.running = true;
 
         //This checks how many event series exist in the mission file
@@ -4831,6 +4834,9 @@ public static class MissionFunctions
     //This activates the exit menu
     public static void ActivateExitMenu(MissionManager missionManager)
     {
+        if (missionManager == null || missionManager.running == false || missionManager.unloading)
+            return;
+
         Keyboard keyboard = Keyboard.current;
         Gamepad gamepad = Gamepad.current;
         bool allowDisplay = true;
@@ -4852,7 +4858,7 @@ public static class MissionFunctions
         {
             if (keyboard != null)
             {
-                if (keyboard.escapeKey.isPressed == true & missionManager.pressedTime < Time.time)
+                if (keyboard.escapeKey.wasPressedThisFrame == true & missionManager.pressedTime < Time.time)
                 {
                     ExitMenuFunctions.DisplayExitMenu(true);
                     missionManager.pressedTime = Time.time + 0.5f;
@@ -4861,7 +4867,7 @@ public static class MissionFunctions
 
             if (gamepad != null)
             {
-                if (gamepad.startButton.isPressed == true & missionManager.pressedTime < Time.time)
+                if (gamepad.startButton.wasPressedThisFrame == true & missionManager.pressedTime < Time.time)
                 {
                     ExitMenuFunctions.DisplayExitMenu(true);
                     missionManager.pressedTime = Time.time + 0.5f;
@@ -4895,12 +4901,11 @@ public static class MissionFunctions
     {
         Scene scene = SceneFunctions.GetScene();
 
-        ExitMenu exitMenu = GameObject.FindAnyObjectByType<ExitMenu>();
         GameObject fade = scene.fade;
         GameObject missionBriefing = scene.missionBriefing;
         GameObject nextMissionScreen = GameObject.Find("NextMission");
 
-        if (exitMenu != null) { GameObject.Destroy(exitMenu.gameObject); }
+        ExitMenuFunctions.DestroyAllExitMenus();
         if (fade != null) { GameObject.Destroy(fade); }
         if (missionBriefing != null) { GameObject.Destroy(missionBriefing); }
         if (nextMissionScreen != null) { GameObject.Destroy(nextMissionScreen); }

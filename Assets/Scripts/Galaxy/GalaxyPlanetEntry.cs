@@ -143,6 +143,11 @@ public class GalaxyPlanetEntry : MonoBehaviour
             return;
         }
 
+        if (GalaxyModeScreen.IsWorldOverlayOpen)
+        {
+            return;
+        }
+
         if (GalaxyMapController.IsMapOpen || GalaxyMapController.IsTraveling || IsTransitioning)
         {
             return;

@@ -163,6 +163,9 @@ public class FootWeaponCombat : MonoBehaviour
         }
         catch (System.Exception) { }
 
+        if (GalaxyModeScreen.IsWorldOverlayOpen)
+            return;
+
         GroundCharacterController walker = GroundCharacterController.Instance;
         bool onFoot = walker != null && walker.IsActive
             && walker.CharacterObject != null && walker.CharacterAnimator != null;

@@ -260,6 +260,10 @@ public class GroundCharacterController : MonoBehaviour
 
     private void Update()
     {
+        // In-game trade/mission overlay owns input while open.
+        if (GalaxyModeScreen.IsWorldOverlayOpen)
+            return;
+
         // Let a frame pass before SoftLanding listens again, so the Z that
         // returned us to the ship is not reused as a takeoff command.
         if (disabledLanding != null && landingResumeFrames > 0)

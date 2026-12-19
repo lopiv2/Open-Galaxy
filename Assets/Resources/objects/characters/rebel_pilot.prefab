@@ -903,6 +903,7 @@ GameObject:
   - component: {fileID: 7717865662101801569}
   - component: {fileID: 2620172985670670859}
   - component: {fileID: 989749910277169112}
+  - component: {fileID: 808969012940474359}
   m_Layer: 0
   m_Name: rebel_pilot
   m_TagString: Untagged
@@ -1014,6 +1015,31 @@ MonoBehaviour:
   footstepEveryN: 1
   footstepMinIntervalWalk: 0.15
   footstepMinIntervalRun: 0.12
+--- !u!114 &808969012940474359
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2783503942714772731}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f550a9c08c9fbc4bb6081afe671877a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::WorldNpcInteractable
+  def:
+    type: 
+    displayName: 
+    role: merchant
+    prefab: objects/characters/rebel_pilot
+    planet: Tatooine
+    poi: TOSCHE STATION
+    offsetX: 0
+    offsetZ: 0
+    yaw: 0
+    interactionRange: 5
+    scale: 1
+    greeting: 
 --- !u!1 &2853864466882418358
 GameObject:
   m_ObjectHideFlags: 0

@@ -472,6 +472,7 @@ public static class GalaxyModeFunctions
         GameObject missionManagerGO = new GameObject();
         missionManagerGO.name = "MissionManager";
         MissionManager missionManager = missionManagerGO.AddComponent<MissionManager>();
+        ExitMenuFunctions.DestroyAllExitMenus();
         missionManagerGO.AddComponent<GalaxyMapController>();
         missionManagerGO.AddComponent<GalaxyPlanetEntry>();
         missionManager.missionName = "Galaxy Mode - " + planetName;

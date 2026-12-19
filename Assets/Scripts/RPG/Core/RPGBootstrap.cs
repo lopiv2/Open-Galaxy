@@ -21,6 +21,7 @@ public static class RPGBootstrap
         FootVitals.Ensure();
         FootStatusHUD.Ensure();
         FootEnemyDirector.Ensure();
+        PlanetNpcDirector.Ensure();
         RPGAutosave.Ensure();
         RPGSaveManager.InstallHooks();
         VerticalSliceSession.Ensure();

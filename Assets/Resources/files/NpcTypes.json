@@ -1,0 +1,46 @@
+{
+    "npcTypesData": [
+        {
+            "type": "tosche_merchant",
+            "displayName": "Marn Dax",
+            "role": "merchant",
+            "prefab": "objects/characters/rebel_pilot",
+            "planet": "Tatooine",
+            "poi": "TOSCHE STATION",
+            "offsetX": -5.0,
+            "offsetZ": -2.0,
+            "yaw": 0.0,
+            "interactionRange": 5.0,
+            "scale": 1.0,
+            "greeting": "Marn Dax: «Compra y vende suministros; el desierto no perdona.»"
+        },
+        {
+            "type": "tosche_escort_officer",
+            "displayName": "Coordinadora Vex",
+            "role": "mission_giver",
+            "prefab": "objects/characters/ithorian_rebel",
+            "planet": "Tatooine",
+            "poi": "TOSCHE STATION",
+            "offsetX": 5.0,
+            "offsetZ": -2.0,
+            "yaw": 0.0,
+            "interactionRange": 5.0,
+            "scale": 1.0,
+            "greeting": "Coordinadora Vex: «Los convoyes mineros necesitan escolta. ¿Te apuntas?»"
+        },
+        {
+            "type": "jawa",
+            "displayName": "Jawa",
+            "role": "merchant",
+            "prefab": "objects/characters/jawa",
+            "planet": "Tatooine",
+            "poi": "TOSCHE STATION",
+            "offsetX": 0.0,
+            "offsetZ": 0.0,
+            "yaw": 0.0,
+            "interactionRange": 5.0,
+            "scale": 1.0,
+            "greeting": ""
+        }
+    ]
+}

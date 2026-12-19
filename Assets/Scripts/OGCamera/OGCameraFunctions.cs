@@ -402,6 +402,9 @@ public class OGCameraFunctions : MonoBehaviour
     //This sets the camera to play from the first person viewpoint
     public static void FirstPersonView(OGCamera ogCamera)
     {
+        if (IsInvalidPlayerTarget(ogCamera.targetShip))
+            ogCamera.targetShip = null;
+
         if (ogCamera.targetShip == null)
         {
             SearchForPlayerShip(ogCamera);
@@ -445,6 +448,17 @@ public class OGCameraFunctions : MonoBehaviour
 
                     if (ship != null)
                     {
+                        FlightControlSystem_Small flight = ship.flightControlSystem_Small;
+                        if (flight == null)
+                        {
+                            flight = ogCamera.targetShip.GetComponent<FlightControlSystem_Small>();
+                            ship.flightControlSystem_Small = flight;
+                        }
+                        if (flight == null)
+                            return;
+                        if (ogCamera.cockpitAnchor == null)
+                            return;
+
                         ogCamera.cockpitAnchor.transform.position = ogCamera.targetShipCameraGO.transform.position; //THIS IS A TEST LINE
 
                         float gForceMagnitude;
@@ -585,6 +599,9 @@ public class OGCameraFunctions : MonoBehaviour
     //This sets the camera to play from the third person viewpoint
     public static void ThirdPersonView(OGCamera ogCamera)
     {
+        if (IsInvalidPlayerTarget(ogCamera.targetShip))
+            ogCamera.targetShip = null;
+
         if (ogCamera.targetShip == null)
         {
             SearchForPlayerShip(ogCamera);
@@ -606,6 +623,19 @@ public class OGCameraFunctions : MonoBehaviour
 
             if (ship != null)
             {
+                // FixedUpdate can run before Ship.Start has resolved its refs
+                // (classic missions start the camera before the ship's Start).
+                FlightControlSystem_Small flight = ship.flightControlSystem_Small;
+                if (flight == null)
+                {
+                    flight = ogCamera.targetShip.GetComponent<FlightControlSystem_Small>();
+                    ship.flightControlSystem_Small = flight;
+                }
+
+                Scene shipScene = ship.scene != null ? ship.scene : ogCamera.scene;
+                if (shipScene == null)
+                    shipScene = SceneFunctions.GetScene();
+
                 Transform target = ogCamera.targetShip.transform; // The target to follow (the ship itself);
                 GameObject followCamera = ogCamera.transform.gameObject;
 
@@ -617,35 +647,47 @@ public class OGCameraFunctions : MonoBehaviour
 
                 Vector3 primaryPosition = target.TransformPoint(primaryPositionOffset);
 
-                if (ship.flightControlSystem_Small.followCameraPosition != null)
+                if (flight != null && flight.followCameraPosition != null)
                 {
-                    primaryPosition = ship.flightControlSystem_Small.followCameraPosition.transform.position;
+                    primaryPosition = flight.followCameraPosition.transform.position;
                 }
 
-                primaryPosition = ship.scene.transform.InverseTransformPoint(primaryPosition);
+                if (shipScene != null)
+                    primaryPosition = shipScene.transform.InverseTransformPoint(primaryPosition);
 
                 //This sets the cameras secondary position
                 Vector3 secondaryPositionOffset = new Vector3(0, ship.shipLength / 4f, 0);
 
                 Vector3 secondaryPosition = target.TransformPoint(secondaryPositionOffset);
 
-                if (ship.flightControlSystem_Small.focusCameraPosition != null)
+                if (flight != null && flight.focusCameraPosition != null)
                 {
-                    secondaryPosition = ship.flightControlSystem_Small.focusCameraPosition.transform.position;
+                    secondaryPosition = flight.focusCameraPosition.transform.position;
                 }
 
                 //This caluclates the dynamic position of the camera
-                if (ship.flightControlSystem_Small.inHyperspace == false & ship.flightControlSystem_Small.docking == false)
-                {
-                    if (ship.flightControlSystem_Small.focusCamera == false)
-                    {
-                        followCamera.transform.SetParent(ship.scene.transform);
-                        followCamera.transform.localPosition = Vector3.Lerp(followCamera.transform.localPosition, primaryPosition, followSpeed * Time.deltaTime);
+                bool inHyperspace = flight != null && flight.inHyperspace;
+                bool docking = flight != null && flight.docking;
 
-                        //This should prevent the camera passing its designated position
-                        if (Vector3.Dot((primaryPosition - followCamera.transform.localPosition), (followCamera.transform.localPosition - followCamera.transform.localPosition)) < 0)
+                if (inHyperspace == false && docking == false)
+                {
+                    if (flight == null || flight.focusCamera == false)
+                    {
+                        if (shipScene != null)
                         {
-                            followCamera.transform.localPosition = primaryPosition;
+                            followCamera.transform.SetParent(shipScene.transform);
+                            followCamera.transform.localPosition = Vector3.Lerp(followCamera.transform.localPosition, primaryPosition, followSpeed * Time.deltaTime);
+
+                            //This should prevent the camera passing its designated position
+                            if (Vector3.Dot((primaryPosition - followCamera.transform.localPosition), (followCamera.transform.localPosition - followCamera.transform.localPosition)) < 0)
+                            {
+                                followCamera.transform.localPosition = primaryPosition;
+                            }
+                        }
+                        else
+                        {
+                            followCamera.transform.SetParent(ship.transform);
+                            followCamera.transform.localPosition = Vector3.Lerp(followCamera.transform.localPosition, primaryPositionOffset, followSpeed * Time.deltaTime);
                         }
                     }
                     else
@@ -1253,32 +1295,49 @@ public class OGCameraFunctions : MonoBehaviour
         }
     }
 
+    // A camera target must be the player's small ship: a Ship that is not AI
+    // and actually has FlightControlSystem_Small. Large/static ships leave the
+    // control field null and must never be selected as the gameplay camera.
+    private static bool IsInvalidPlayerTarget(GameObject candidate)
+    {
+        if (candidate == null)
+            return true;
+
+        Ship ship = candidate.GetComponent<Ship>();
+        if (ship == null || ship.isAI)
+            return true;
+
+        if (candidate.GetComponent<FlightControlSystem_Small>() == null)
+            return true;
+
+        return false;
+    }
+
     //This searches for and returns the target ship
     public static void SearchForPlayerShip(OGCamera ogCamera)
     {
-        Scene scene = ogCamera.scene;
+        Scene scene = ogCamera.scene != null ? ogCamera.scene : SceneFunctions.GetScene();
+        if (scene == null)
+            return;
 
-        if (scene != null)
+        // The ship loader/PrepareShip marks the player's small ship as mainShip.
+        if (IsInvalidPlayerTarget(scene.mainShip) == false)
         {
-            if (scene.objectPool != null)
-            {
-                foreach (GameObject tempShip in scene.objectPool.ToList())
-                {
-                    if (tempShip != null)
-                    {
-                        Ship smallShip = tempShip.GetComponent<Ship>();
+            ogCamera.targetShip = scene.mainShip;
+            SaveShipLayer(ogCamera); //This saves the ship layer to restore later if needed
+            return;
+        }
 
-                        if (smallShip != null)
-                        {
-                            if (smallShip.isAI == false)
-                            {
-                                ogCamera.targetShip = tempShip;
-                                SaveShipLayer(ogCamera); //This saves the ship layer to restore later if needed
-                                break;
-                            }
-                        }
-                    }
-                }
+        if (scene.objectPool != null)
+        {
+            foreach (GameObject tempShip in scene.objectPool.ToList())
+            {
+                if (tempShip == null || IsInvalidPlayerTarget(tempShip))
+                    continue;
+
+                ogCamera.targetShip = tempShip;
+                SaveShipLayer(ogCamera); //This saves the ship layer to restore later if needed
+                break;
             }
         }
     }

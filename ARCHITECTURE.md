@@ -98,6 +98,39 @@ functions of stock, so pirate shocks move supply/safety without escaping the cat
 trade/mission board reuses `GalaxyModeScreen`'s MainMenu-style shell via `OpenCustom`; no second UI
 dialect. Save integration is one opaque `verticalSliceJson` field inside `GalaxySaveData` v5.
 
+In-world first approximation: `RPG/NPC/` adds `NpcTypes.json` rows for the merchant (`tosche_merchant`)
+and escort mission giver (`tosche_escort_officer`) at `TOSCHE STATION` on Tatooine. `PlanetNpcDirector`
+spawns the unique character prefabs (`rebel_pilot`/`ithorian_rebel`, carrying the inert-by-default
+`WorldNpcInteractable` component) when the planet atmosphere is active; standing near one shows a HUD
+prompt and `Y` (gamepad D-pad up) opens the merchant or mission view via
+`GalaxyModeScreen.OpenWorldCustom` (own overlay canvas, since MainMenu is destroyed in Galaxy Mode).
+The MainMenu H1 screen remains only as a test shortcut.
+
+## 3d. Character Creator (editor tool)
+
+`Assets/Editor/CharacterCreatorWindow.cs` (`Tools → Open Galaxy → Character Creator`) crea
+personajes sin IA ni edición manual de YAML: parte de un modelo FBX/prefab o de los pilotos base
+(`rebel_pilot` / `ithorian_rebel`), añade/completa `Animator` + `CharacterController` +
+`GroundFootprints` + `WorldNpcInteractable`, asigna el `Animator Controller` elegido (por defecto
+`PlayerLocomotion.controller`, el controlador único del proyecto) y guarda el prefab en
+`Assets/Resources/objects/characters/<type>.prefab`. El mismo prefab puede registrarse en uno o ambos catálogos:
+- **Playable** → actualiza `Resources/files/SpeciesTypes.json` (aparece en Galaxy Mode como especie seleccionable).
+- **NPC** → actualiza `Resources/files/NpcTypes.json` (rol comerciante/ofercedor, planeta, POI, offsets, rango y saludo;
+  `PlanetNpcDirector` lo instancia y `WorldNpcInteractable` abre su vista con `Y`).
+`WorldNpcInteractable` queda inerte en la instancia del jugador (`Awake` lo desactiva sin `NpcType` configurado) y solo
+se activa cuando el director configura una instancia NPC; por eso `rebel_pilot`/`ithorian_rebel` ya sirven a ambos roles.
+
+**Importador GLB/glTF**: `Packages/com.unity.cloud.gltfast` (Unity glTFast 6.8.0, embebido en el repo para no depender
+del login del Hub) importa `.glb`/`.gltf` como modelos/prefabs utilizables directamente como `source` del Character
+Creator (cualquier `.glb`/`.gltf` importado bajo `Assets/Data/...`). Parche local mínimo en
+`Runtime/Scripts/Material/MaterialGenerator.cs`: si un material referencia un tercer UV set (`texCoord >= 2`), URP
+solo expone UV0/UV1; se registra un warning y se usa el canal por defecto en lugar de abortar la importación.
+
+**Extractor GLB**: `Assets/Editor/GlbMaterialExtractorWindow.cs` (`Tools → Open Galaxy → Extract GLB Materials &
+Textures`) lee el contenedor GLB, guarda las imágenes originales (`.png`/`.jpg`) en `<glb>/Textures` y crea materiales
+`.mat` independientes en `<glb>/Materials` (shader glTFast + texturas reasignadas y flags normal/linear correctos).
+Se ejecutó sobre un GLB de prueba: 4 `.mat` y 13 texturas extraídas. El modelo Jawa del proyecto es `Assets/Data/objects/readyrooms/characters/jawa/jawa.fbx` (FBX de Tegnemaskin, no GLB).
+
 ## 4. Dependency rules
 
 - `RPG/*` may depend on: `Scene` pools, `Allegiances`/`GetHostility`, `HudFunctions.AddToMissionLog`,

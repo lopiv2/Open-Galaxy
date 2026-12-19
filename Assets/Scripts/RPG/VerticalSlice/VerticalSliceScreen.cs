@@ -2,16 +2,40 @@ using UnityEngine;
 
 // H1 - Trade + mission board screen. It reuses GalaxyModeScreen's MainMenu
 // shell/helpers (same prefabs, font, colors and informationRight convention),
-// so no second UI dialect is introduced. The state comes from
-// VerticalSliceFunctions; every action refreshes this screen in place.
+// so no second UI dialect is introduced. Full view is the MainMenu test
+// entry; Merchant / MissionGiver are the in-world NPC views (no MainMenu).
 public static class VerticalSliceScreen
 {
-    public static void Open()
+    public enum View
     {
-        GalaxyModeScreen.OpenCustom("VerticalSliceScreen", Build);
+        Full,
+        Merchant,
+        MissionGiver
     }
 
-    private static void Build(GalaxyModeScreen screen)
+    public static void Open()
+    {
+        GalaxyModeScreen.OpenCustom("VerticalSliceScreen", BuildFull);
+    }
+
+    public static void OpenMerchant(NpcType npc)
+    {
+        GalaxyModeScreen.OpenWorldCustom("VerticalSliceScreen",
+            screen => Build(screen, View.Merchant, npc));
+    }
+
+    public static void OpenMissionGiver(NpcType npc)
+    {
+        GalaxyModeScreen.OpenWorldCustom("VerticalSliceScreen",
+            screen => Build(screen, View.MissionGiver, npc));
+    }
+
+    private static void BuildFull(GalaxyModeScreen screen)
+    {
+        Build(screen, View.Full, null);
+    }
+
+    private static void Build(GalaxyModeScreen screen, View view, NpcType npc)
     {
         VerticalSliceState slice = VerticalSliceFunctions.State;
         if (screen == null || slice == null)
@@ -24,18 +48,33 @@ public static class VerticalSliceScreen
         int rebelStanding = ReputationFunctions.GetStanding(profile, "rebel");
         int imperialStanding = ReputationFunctions.GetStanding(profile, "imperial");
 
-        screen.AddTitle("VERTICAL SLICE — PUESTO COMERCIAL");
+        string title = "VERTICAL SLICE — PUESTO COMERCIAL";
+        if (view == View.Merchant && npc != null)
+            title = npc.displayName.ToUpper() + " — COMERCIANTE";
+        else if (view == View.MissionGiver && npc != null)
+            title = npc.displayName.ToUpper() + " — OFERTAS DE ESCOLTA";
+
+        screen.AddTitle(title);
+
+        if (npc != null && string.IsNullOrEmpty(npc.greeting) == false)
+            screen.AddNote(npc.greeting);
+
         screen.AddNote("Sistema " + slice.systemId + " | Seguridad " +
             (market == null ? 0 : market.safety) + "% | Créditos " + credits);
         screen.AddNote("Reputación — Rebelde: " + rebelStanding + " | Imperio: " + imperialStanding);
         screen.AddNote(string.IsNullOrEmpty(slice.lastEvent) ? "" : slice.lastEvent);
 
-        BuildEscortRow(screen, slice);
-        BuildMarketRows(screen, market, profile);
+        if (view != View.Merchant)
+            BuildEscortRow(screen, slice);
+
+        if (view != View.MissionGiver)
+            BuildMarketRows(screen, market, profile);
 
         screen.AddMenuButton("ContentButton02", "Actualizar estado", "Refresca seguridad, precios y misión.", "",
             () => GalaxyModeScreen.Refresh());
-        screen.AddMenuButton("ContentButton02", "Volver al menú", "", "",
+
+        string closeLabel = view == View.Full ? "Volver al menú" : "Cerrar";
+        screen.AddMenuButton("ContentButton02", closeLabel, "", "",
             () => GalaxyModeScreen.Close());
     }
 

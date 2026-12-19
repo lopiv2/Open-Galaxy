@@ -34,7 +34,8 @@ Los cinco recursos son `scrap_metal`, `power_cell`, `bantha_hide`, `water_ration
 
 ## Acceso y verificación
 
-Menú: **Galaxy Mode → 1. Vertical slice — mining station**.
+- **En mundo (primera aproximación M04/H1)**: en Tatooine, viaja a `TOSCHE STATION` (`x=600, z=-2200`), aterriza y baja a pie (`C`); cerca del puesto están **Marn Dax** (comerciante, `rebel_pilot`) y **Coordinadora Vex** (oferta de escolta, `ithorian_rebel`). Al acercarte aparece el prompt HUD y **Y** (o D-pad arriba) abre su vista de comercio o misión. El atajo de menú **Start Game → Galaxy Mode → 1. Vertical slice — mining station** se conserva como pantalla de prueba completa.
+- **Datos**: `Resources/files/NpcTypes.json` define rol, prefab, planeta, POI, offsets y saludo; `PlanetNpcDirector` los instancia al entrar en la atmósfera y los limpia al salir. Los prefabs de personaje llevan `WorldNpcInteractable` desactivado por defecto para no afectar al jugador.
 
 `Tools → Open Galaxy → Test Vertical Slice (H1)` ejecuta `VerticalSliceSelfTest.RunAll()`: determinismo del mercado con semilla fija, bandas de precio ante shocks y recuperación, stock/venta acotados, oferta de escolta reproducible y round-trip del snapshot. No requiere Play Mode; solo se verificó la compilación, en línea con `AGENTS.md`.
 

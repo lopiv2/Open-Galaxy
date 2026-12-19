@@ -1,0 +1,59 @@
+{
+  "marketResourceTypesData": [
+    {
+      "itemId": "scrap_metal",
+      "label": "Mineral",
+      "basePrice": 5,
+      "minPrice": 3,
+      "maxPrice": 14,
+      "priceStep": 1,
+      "baseStock": 40,
+      "production": 8,
+      "demand": 3
+    },
+    {
+      "itemId": "power_cell",
+      "label": "Celdas de energía",
+      "basePrice": 30,
+      "minPrice": 20,
+      "maxPrice": 60,
+      "priceStep": 3,
+      "baseStock": 16,
+      "production": 1,
+      "demand": 5
+    },
+    {
+      "itemId": "bantha_hide",
+      "label": "Piel de bantha",
+      "basePrice": 25,
+      "minPrice": 15,
+      "maxPrice": 50,
+      "priceStep": 2,
+      "baseStock": 20,
+      "production": 4,
+      "demand": 2
+    },
+    {
+      "itemId": "water_ration",
+      "label": "Raciones de agua",
+      "basePrice": 10,
+      "minPrice": 6,
+      "maxPrice": 22,
+      "priceStep": 1,
+      "baseStock": 24,
+      "production": 2,
+      "demand": 4
+    },
+    {
+      "itemId": "data_spike",
+      "label": "Componentes de nave",
+      "basePrice": 120,
+      "minPrice": 80,
+      "maxPrice": 200,
+      "priceStep": 6,
+      "baseStock": 8,
+      "production": 0,
+      "demand": 3
+    }
+  ]
+}

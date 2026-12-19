@@ -113,3 +113,12 @@ El marcador visual se crea automáticamente en `Start()`. Asegúrate de que el s
 - Los materiales del marcador son transparentes usando URP/Unlit shader
 - El marcador es un plano simple (no ProBuilder necesario)
 - Se gestiona automáticamente la vida útil del objeto para evitar leaks
+
+## Tiempos de entrada y salida de atmósfera (verificado 2026-12-19)
+
+Entrar desde órbita tarda más que salir a órbita por diseño actual, no por un estado colgado:
+
+- **Entrada (`GalaxyPlanetEntry.EnterAtmosphereRoutine`)**: además de los fundidos de 0,8 s + 0,8 s, construye en el frame de carga el terreno y la atmósfera: `TerrainStreamer.Start()` llama a `UpdateLoadedTiles()` de forma síncrona y genera el anillo interior (7×7 tiles con `MeshCollider` y material por tile) más el anillo exterior (17×17 tiles sin collider), además de nubes, clima, océano, navegación/POIs y la espera de un `WaitForFixedUpdate` para cocinar colliders.
+- **Salida (`ExitAtmosphereRoutine`)**: solo destruye los objetos de terreno/nubes y restaura skybox/fog/posición; no construye nada, así que termina en los fundidos (~1,6 s).
+
+Mitigación futura si se quiere reducir la espera de entrada: cargar el anillo exterior y la vegetación de forma progresiva por frames tras el fundido, dejando solo el tile del gate listo antes de posar la nave. No se cambió el streaming en esta pasada para no alterar el terreno existente.

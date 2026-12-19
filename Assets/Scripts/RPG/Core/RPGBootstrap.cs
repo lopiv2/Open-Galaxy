@@ -23,6 +23,8 @@ public static class RPGBootstrap
         FootEnemyDirector.Ensure();
         RPGAutosave.Ensure();
         RPGSaveManager.InstallHooks();
+        VerticalSliceSession.Ensure();
+        VerticalSliceFunctions.InstallHooks();
         Progression.SubscribeEvents();
         RPGNewGame.SubscribeEvents();
     }

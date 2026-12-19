@@ -299,6 +299,7 @@ public static class MainMenuFunctions
         mainMenu.functions.Add("SelectGalaxyProfession", new System.Action<string>(GalaxyModeFunctions.SelectGalaxyProfession));
         mainMenu.functions.Add("OpenGalaxyCharacter", new System.Action(GalaxyModeFunctions.OpenGalaxyCharacter));
         mainMenu.functions.Add("OpenGalaxyModeScreen", new System.Action(GalaxyModeScreen.Open));
+        mainMenu.functions.Add("OpenVerticalSlice", new System.Action(VerticalSliceScreen.Open));
         mainMenu.functions.Add("CloseGalaxyModeScreen", new System.Action(GalaxyModeScreen.Close));
         mainMenu.functions.Add("RandomizeGalaxyCharacterName", new System.Action(GalaxyModeFunctions.RandomizeGalaxyCharacterName));
         mainMenu.functions.Add("StartGalaxyMode", new System.Action<string>(GalaxyModeFunctions.StartGalaxyMode));
@@ -481,6 +482,7 @@ public static class MainMenuFunctions
                 buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "Galaxy Mode - Free Roam", "GameButton02", "ActivateSubMenu", "Create your pilot (species, profession, faction) and pick a start planet.", "Start Game");
                 buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "0. Continue Galaxy (sandbox)", "ContentButton02", "ContinueGalaxyMode", "Loads the current Galaxy sandbox save slot (independent of missions).", "none");
                 buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "Open Galaxy Mode screen", "ContentButton02", "OpenGalaxyModeScreen", "Name, species, profession, faction, ship, laser and planet on a single screen.", "none");
+                buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "1. Vertical slice — mining station", "ContentButton02", "OpenVerticalSlice", "Trade five resources and run the mining convoy escort in a reproducible system.", "none");
                 buttonDrop = CreateSubMenuButton(mainMenu, subMenu, buttonDrop, "Back to Start Game", "ContentButton02", "ActivateSubMenu", "", "Start Game");
 
                 RectTransform rt = subMenu.GetComponent<RectTransform>();

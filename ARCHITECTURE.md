@@ -28,7 +28,12 @@
 7. **Saves = pretty `JsonUtility` JSON in `persistentDataPath`.** `settings.json` + `galaxy_save.json` v1 are
    the templates: `{version, savedAt, …}` + `*Manager` static class + timeout-guarded applier coroutine.
    RPG persistence MUST extend `GalaxySaveData` fields (credits/inventory/quests/reputation) with a version
-   bump + migration, not a parallel save file.
+   bump + migration, not a parallel save file. Current schema is v5: 3 manual slots + auto, opaque
+   `rpgJson`/`gameCoreJson`/`verticalSliceJson` sections, atomic write with temp file, rotating
+   `.bak`/`.bak2` fallbacks and corruption/migration checks. v5 persists the player context
+   (`onPlanet`/`onFoot`/landed + positions) so Continue restores space, planet ship or on-foot;
+   returning to the main menu through the Escape menu saves the current Galaxy Mode state.
+   Persistent entities use ids from `GameIdRegistry`, never object references.
 
 ## 2. Runtime topology (today)
 
@@ -48,7 +53,7 @@ StartGame (starfield, settings)
 
 ```
 Assets/Scripts/RPG/            NEW — one folder per master-plan module:
-  Core/          PlayerProfile(+Functions), GameEvent bus, StableId registry
+  Core/          PlayerProfile(+Functions), StableId registry (H2 domain events now live in Scripts/GameCore; RPGEventBus remains the gameplay→RPG bridge)
   Character/     Attributes, Species/Profession catalogs (JSON-ify GalaxyCharacterCreator tables)
   Progression/   XP, levels, skill hooks (consume POI-visit / kill / mission events)
   Combat/        Foot Health (damage/death/respawn), armor/resistance calc (extend FootWeaponCombat damage path)
@@ -70,6 +75,28 @@ Assets/Scripts/RPG/            NEW — one folder per master-plan module:
 
 Folder names map 1:1 to the master plan §3 so reviewers can trace requirements to code. If the repo already
 has a folder that fits (e.g. `Scripts/Scene/` DTOs), put DTOs there and logic in `RPG/` — never two homes.
+
+## 3b. Game Core (H2)
+
+`Assets/Scripts/GameCore/` owns the authoritative run state (`GameState`), the game clock (`GameClock`),
+the instance-owned domain event bus (`GameEventBus`), the persistent `GameIdRegistry` (owned by `GameState`,
+never a static global) and the single facade (`GameSessionFunctions`).
+It must stay independent of UI, scenes, gameplay and RPG. Gameplay emits through the facade; save
+integration embeds `GameCoreSnapshot` as one opaque field of `GalaxySaveData` (no second save file).
+See `Assets/Scripts/GameCore/README.md` for lifecycle, time rules and event ids.
+
+## 3c. Vertical slice (H1)
+
+`Assets/Scripts/RPG/VerticalSlice/` owns the one-system scenario (`Tatooine System` + mining planet +
+trade post, factions `rebel`/`imperial`, seed 1977). `VerticalSliceSession` is the state holder;
+`VerticalSliceFunctions` is the facade, driven by `GameClock` ticks and RPG/gameplay events. The
+market (`RPG/Economy`) and escort (`RPG/Missions`) are plain DTOs + static functions, reusing
+`PlayerProfileFunctions`, `InventoryFunctions`, `ReputationFunctions` and `QuestLogFunctions`.
+
+The scenario is reproducible from `GameRng` and seeded ids in `GameIdRegistry`. Prices are bounded
+functions of stock, so pirate shocks move supply/safety without escaping the catalog band. The
+trade/mission board reuses `GalaxyModeScreen`'s MainMenu-style shell via `OpenCustom`; no second UI
+dialect. Save integration is one opaque `verticalSliceJson` field inside `GalaxySaveData` v5.
 
 ## 4. Dependency rules
 

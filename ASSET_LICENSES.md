@@ -1,6 +1,6 @@
 # ASSET_LICENSES.md — Auditoría de licencias y procedencia de assets (H0)
 
-Fecha: 2026-12-18 · HEAD `3be7af84` · Inventario máquina-legible: [`ASSET_LICENSES.csv`](ASSET_LICENSES.csv) (31 filas/grupos, ~6.336 archivos no-`.meta`, ~5,35 GB).
+Fecha: 2026-12-19 · HEAD `d49c5e04` · Inventario máquina-legible: [`ASSET_LICENSES.csv`](ASSET_LICENSES.csv) (31 filas/grupos, ~6.336 archivos no-`.meta`, ~5,35 GB). Actualización 2026-12-19: los modelos 3D sin procedencia previa (MOD-05/06/07) quedan registrados con origen **Sketchfab** y licencia **CC-BY-NC / mixta** (solo uso no comercial); se mantiene su clasificación `BLOCKED` para release comercial.
 
 > Alcance: inventario y clasificación de lo que **hay en el repositorio**. No se ha contactado a autores ni se han descargado licencias externas; cuando el repo no contiene autor/fuente/licencia/fecha, la fila lo marca explícitamente como **no documentado** y se clasifica `RESTRICTED` o `BLOCKED` por prudencia. Esto no es asesoramiento legal: antes de una publicación comercial hay que obtener permiso escrito o sustituir el asset.
 
@@ -42,9 +42,9 @@ Resumen: **7 grupos `APPROVED`** (~299 archivos, 8,8 MB), **18 grupos `RESTRICTE
 | MOD-02 | BLOCKED | Modelo Death Star | 66 | 101,0 | Quiznos323 (créditos) | "Used with permission"; IP Star Wars |
 | MOD-03 | RESTRICTED | Modelos/texturas planetas | 195 | 458,9 | Shiny_Man (texturas solares) + upstream | Permiso declarado; sin licencia por asset |
 | MOD-04 | RESTRICTED | Animaciones Mixamo | 21 | 35,4 | Adobe Mixamo (`PILOT_MIXAMO_RETARGET.md`) | Términos Adobe Mixamo; no redistribuir clips crudos |
-| MOD-05 | BLOCKED | Personajes/criaturas | 132 | 223,4 | Upstream/community; por modelo no documentado | Sin permisos por asset; IP Star Wars (Tusken, Bantha, droides…) |
-| MOD-06 | BLOCKED | Armas | 8 | 14,3 | DH-17 Blaster (origen desconocido; `WEAPONS.md`) | Sin licencia; IP Star Wars |
-| MOD-07 | BLOCKED | Vehículos/edificios/hangares/cockpits/props/árboles | 573 | 952,4 | Upstream/community; por archivo no documentado | Sin permisos individuales; IP Star Wars (X-34, AT-ST…) |
+| MOD-05 | BLOCKED | Personajes/criaturas | 132 | 223,4 | Sketchfab (autores por identificar en cada ficha) + upstream/community | CC-BY-NC / licencia mixta Sketchfab (no comercial) + IP Star Wars (Tusken, Bantha, droides…) |
+| MOD-06 | BLOCKED | Armas | 8 | 14,3 | Sketchfab (autor por identificar); DH-17 Blaster (`WEAPONS.md`) | CC-BY-NC / licencia mixta Sketchfab (no comercial) + IP Star Wars |
+| MOD-07 | BLOCKED | Vehículos/edificios/hangares/cockpits/props/árboles | 573 | 952,4 | Sketchfab (autores por identificar) + upstream/community | CC-BY-NC / licencia mixta Sketchfab (no comercial) + IP Star Wars (X-34, AT-ST…) |
 | MOD-08 | RESTRICTED | Terreno/tiles/hyperspace | 280 | 221,6 | Fork/upstream + texturas de apoyo sin procedencia | Presunto contenido propio Apache-2.0; verificar texturas |
 | SKY-01 | RESTRICTED | Skyboxes | 21 | 62,8 | Upstream/desconocido | No documentada |
 | FX-01 | RESTRICTED | FX/partículas/texturas | 119 | 26,8 | Upstream/posibles packs Unity | No documentada |
@@ -62,8 +62,8 @@ Resumen: **7 grupos `APPROVED`** (~299 archivos, 8,8 MB), **18 grupos `RESTRICTE
 Estos grupos pueden usarse para el prototipo/fork actual con los créditos existentes, pero **no publicar comercialmente sin licencia explícita o reemplazo**:
 
 1. **Naves/Death Star (MOD-01, MOD-02)**: diseños 3D derivados de Star Wars; los créditos de la comunidad no ceden marca/copyright de Lucasfilm/Disney.
-2. **Personajes/criaturas (MOD-05)**: Tusken Raider, Bantha, droides, pilotos; además solo hay 2 prefabs de especie jugable (`rebel_pilot`, `ithorian_rebel`) con procedencia individual no documentada.
-3. **Arma DH-17 (MOD-06)** y **vehículos/edificios/cockpits/props/árboles (MOD-07)** con diseños reconocibles de Star Wars (X-34, AT-ST, etc.).
+2. **Personajes/criaturas (MOD-05)**: Tusken Raider, Bantha, droides, pilotos; además solo hay 2 prefabs de especie jugable (`rebel_pilot`, `ithorian_rebel`) con procedencia individual no documentada. Los modelos antes sin procedencia están en Sketchfab bajo licencia **CC-BY-NC/mixta**: solo uso no comercial.
+3. **Arma DH-17 (MOD-06)** y **vehículos/edificios/cockpits/props/árboles (MOD-07)** con diseños reconocibles de Star Wars (X-34, AT-ST, etc.); sus modelos antes sin procedencia también proceden de Sketchfab con licencia **CC-BY-NC/mixta** (no comercial).
 4. **Fuentes `EPISODE1.TTF`, `SW_Font.ttf`, `TIE-Wing.ttf` (FONT-05)**: sustituir por fuentes OFL propias para el release comercial (la UI MainMenu usa `TIE-Wing` según `AGENTS.md`, por lo que habrá que planificar sustitución + prueba visual).
 5. **Datos/campañas**: renombrar referencias a naves/personajes/lugares protegidos si el producto comercial no tiene licencia; el texto de misión y nombres de sistemas/facciones también deben revisarse.
 
@@ -71,6 +71,7 @@ Estos grupos pueden usarse para el prototipo/fork actual con los créditos exist
 
 | Prioridad | Grupos | Acción concreta |
 |---|---|---|
+| Alta | MOD-05, MOD-06, MOD-07 (modelos Sketchfab) | Identificar la ficha/URL, autor y fecha de cada modelo en Sketchfab (licencia CC-BY-NC/mixta, solo no comercial) y guardar el registro; obtener licencia comercial o sustituir los modelos antes de publicar. |
 | Alta | SRC-04 (TaskManager), SRC-05 (StandaloneFileBrowser), SRC-06 (MCP) | Añadir el texto de licencia original de cada repo o confirmar términos por escrito; los plugins nativos (`Ookii.Dialogs`, `System.Windows.Forms.dll`, `.so`/`.bundle`) requieren revisión individual. |
 | Alta | AUD-01 (música/SFX), AUD-02 (voces ElevenLabs), VID-01 | Reunir permisos escritos de autores/equipos (First Strike, Humanoide_Media, Steve Oxen, etc.), identificar `punch_normal.mp3` y guardar términos/plan de ElevenLabs; confirmar que las pistas no infringen composiciones protegidas. |
 | Alta | FONT-02/03/04 | Adjuntar licencia de Aurebesh (Pixel Saga) y de Cinzel/Jost/Montserrat (OFL) con su texto; identificar o sustituir `Good Old DOS.ttf`. |
@@ -92,6 +93,7 @@ Estos grupos pueden usarse para el prototipo/fork actual con los créditos exist
 - FastNoiseLite: Jordan Peck (MIT; crédito no listado en `Menu.json` — añadir a créditos/About).
 
 **Pendientes de completar en créditos/legal (no bloquean H8, sí release H11):**
+- Registrar la ficha/URL de Sketchfab, autor y fecha de cada modelo de MOD-05/06/07 (licencia CC-BY-NC/mixta) y comprobar si alguno tiene licencia comercial distinta.
 - Enlazar cada crédito con su licencia/permiso escrito y fecha (tabla `ASSET_LICENSES.csv`).
 - Añadir créditos de FastNoiseLite, TaskManager, StandaloneFileBrowser, Mixamo/Adobe, Unity/URP/TextMesh Pro, paquetes usados y autores de fuentes de `Data/fonts`.
 - Sustituir o licenciar los grupos `BLOCKED` (arte/fuentes Star Wars) antes de cualquier build comercial.

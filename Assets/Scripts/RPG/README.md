@@ -29,9 +29,7 @@ gameplay → RPG. Ningún sistema de gameplay depende de `RPG/*`.
 
 ## Hooks en gameplay (3 ficheros, mínimos y documentados)
 
-1. `Galaxy/GalaxySaveData.cs` — save v2: campo opaco `rpgJson` + slots +
-   delegados `RpgSnapshotProvider/Consumer` + migración v1→v2 + import legacy.
-   Cero referencias de tipos Galaxy → RPG.
+1. `Galaxy/GalaxySaveData.cs` — save v5: campos opacos `rpgJson`/`gameCoreJson`/`verticalSliceJson` + slots/auto + delegados `RpgSnapshotProvider/Consumer` + migración v1→v5 + import legacy + restauración de contexto (`onPlanet`/`onFoot`/aterrizado/posiciones). Guardado al volver al menú con Escape (`ExitMenu.ExitGame`). Cero referencias de tipos Galaxy → RPG.
 2. `Galaxy/PlanetNavigation.cs` (`CheckArrival`) — `Emit("poi_visited")` solo en
    llegada real (`MarkVisited` de restore no emite: sin doble pago de XP).
 3. `Ships/SmallShip/DamageSystemFunctions.cs` (`Explode_SmallShip`) —

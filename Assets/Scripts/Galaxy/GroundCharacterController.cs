@@ -162,6 +162,26 @@ public class GroundCharacterController : MonoBehaviour
         return active;
     }
 
+    // Save/load hook: restore an on-foot save after the ship and terrain are
+    // ready. Reuses the normal entry setup (camera, input lock, footprints)
+    // and then places the character at the saved position/yaw.
+    public bool RestoreOnFootForLoad(Vector3 position, float yaw)
+    {
+        if (EnterFootModeForTest() == false || character == null)
+            return false;
+
+        character.transform.position = position;
+        character.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+        cameraYaw = yaw;
+        cameraPitch = 12f;
+        cameraSnap = true;
+
+        if (footprints != null)
+            footprints.ResetTracking(position);
+
+        return true;
+    }
+
     // Test arena hook: avoid SceneFunctions.GetScene(), which can return a
     // stale scene stub when multiple Scene components exist during setup.
     public bool EnterFootModeForTest(Scene testScene)
@@ -221,10 +241,21 @@ public class GroundCharacterController : MonoBehaviour
             disabledLanding.suspended = false;
         }
 
+        if (active == true)
+        {
+            SyncGameStateOnFoot(false);
+        }
+
         if (Instance == this)
         {
             Instance = null;
         }
+    }
+
+    private static void SyncGameStateOnFoot(bool onFoot)
+    {
+        try { GameSessionFunctions.State.onFoot = onFoot; }
+        catch (System.Exception) { }
     }
 
     private void Update()
@@ -531,6 +562,7 @@ public class GroundCharacterController : MonoBehaviour
 
         active = true;
         hintShown = false;
+        SyncGameStateOnFoot(true);
         Log("On foot: WASD to move, Shift to run, C inside the blue ring to board.");
     }
 
@@ -736,6 +768,7 @@ public class GroundCharacterController : MonoBehaviour
 
         active = false;
         testSceneOverride = null;
+        SyncGameStateOnFoot(false);
 
         if (character != null)
         {

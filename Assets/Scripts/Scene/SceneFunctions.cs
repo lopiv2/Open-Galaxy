@@ -2569,7 +2569,7 @@ public static class SceneFunctions
                     Ship ship = gameobject.GetComponent<Ship>();
                     FlightControlSystem_Large largeShip = gameobject.GetComponent<FlightControlSystem_Large>();
 
-                    if (ship != null)
+                    if (ship != null && ship.targetingSystem != null)
                     {
                         if (ship.targetingSystem.waypoint != null)
                         {
@@ -2697,7 +2697,7 @@ public static class SceneFunctions
                         Ship ship = gameobject.GetComponent<Ship>();
                         FlightControlSystem_Large largeShip = gameobject.GetComponent<FlightControlSystem_Large>();
 
-                        if (ship != null)
+                        if (ship != null && ship.targetingSystem != null)
                         {
                             if (ship.targetingSystem.waypoint != null)
                             {

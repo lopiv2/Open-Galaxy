@@ -28,8 +28,24 @@ public class GalaxyModeScreen : MonoBehaviour
     private GameObject content;
     private float savedScroll = 1f;
 
+    // Optional custom builder: other MainMenu-style screens (trade, missions)
+    // reuse this shell/helpers instead of duplicating the style code.
+    private System.Action<GalaxyModeScreen> customBuild;
+
     // Abre la pantalla (llamado desde el menú: función "OpenGalaxyModeScreen").
     public static void Open()
+    {
+        OpenInternal("GalaxyModeScreen", null);
+    }
+
+    // Reuses this overlay shell and MainMenu styling for other dedicated
+    // screens (trade, mission board). The builder runs on every Refresh().
+    public static void OpenCustom(string rootName, System.Action<GalaxyModeScreen> build)
+    {
+        OpenInternal(string.IsNullOrEmpty(rootName) ? "GalaxyModeScreen" : rootName, build);
+    }
+
+    private static void OpenInternal(string rootName, System.Action<GalaxyModeScreen> build)
     {
         MainMenu mainMenu = MainMenuFunctions.GetMainMenu();
 
@@ -54,7 +70,7 @@ public class GalaxyModeScreen : MonoBehaviour
             mainMenu.menu_cg.blocksRaycasts = false;
         }
 
-        GameObject root = new GameObject("GalaxyModeScreen");
+        GameObject root = new GameObject(rootName);
         root.transform.SetParent(mainMenu.gameObject.transform, false);
 
         RectTransform rootRT = root.AddComponent<RectTransform>();
@@ -70,6 +86,7 @@ public class GalaxyModeScreen : MonoBehaviour
 
         GalaxyModeScreen screen = root.AddComponent<GalaxyModeScreen>();
         screen.mainMenu = mainMenu;
+        screen.customBuild = build;
 
         Text anyText = mainMenu.GetComponentInChildren<Text>();
         screen.menuFont = mainMenu.MenuTitle != null
@@ -260,6 +277,15 @@ public class GalaxyModeScreen : MonoBehaviour
             }
 
             Destroy(child);
+        }
+
+        if (customBuild != null)
+        {
+            customBuild(this);
+            Canvas.ForceUpdateCanvases();
+            if (scroll != null)
+                scroll.verticalNormalizedPosition = savedScroll;
+            return;
         }
 
         GalaxyCharacterPreview preview = GalaxyCharacterPreview.Ensure(content.transform);
@@ -588,6 +614,22 @@ public class GalaxyModeScreen : MonoBehaviour
                     Refresh();
                 }
             });
+    }
+
+    // ---- API pública para pantallas dedicadas (mismo estilo MainMenu) ----
+
+    public void AddTitle(string title) { NewTitle(title); }
+    public void AddNote(string message) { NewNote(message); }
+    public void AddMenuButton(string prefabName, string name, string desc, string right, UnityAction onClick)
+    {
+        NewMenuButton(prefabName, name, desc, right, onClick);
+    }
+    public GameObject AddRow() { return NewRow(); }
+    public void AddRowLabel(GameObject row, string label) { NewRowLabel(row, label); }
+    public void AddRowButton(GameObject row, string label, UnityAction onClick) { NewRowButton(row, label, onClick); }
+    public void AddDropdownRow(string title, List<string> options, int selected, UnityAction<int> onSelect)
+    {
+        NewDropdownRow(title, options, selected, onSelect);
     }
 
     // ---- Helpers con estilo MainMenu ----

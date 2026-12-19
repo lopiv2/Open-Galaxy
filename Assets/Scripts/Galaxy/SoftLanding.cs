@@ -60,6 +60,46 @@ public class SoftLanding : MonoBehaviour
         return landing == true || landed == true;
     }
 
+    // Save/load hook: restore a ship already resting on the ground when
+    // Continue has placed it at the saved surface location. Skips the descent
+    // animation but keeps the same landed flags/controls as LandSequence.
+    public void RestoreLandedStateForLoad()
+    {
+        EnsureReferences();
+
+        if (landingRoutine != null)
+        {
+            StopCoroutine(landingRoutine);
+            landingRoutine = null;
+        }
+
+        landing = false;
+        landed = true;
+        takeoffArmed = false;
+        hintShown = false;
+        GalaxyPlanetEntry.IsLanded = true;
+
+        if (flight != null)
+        {
+            previousControlLock = flight.controlLock;
+            previousDocking = flight.docking;
+            flight.docking = true;
+            flight.controlLock = true;
+            flight.thrustSpeed = 0f;
+            flight.thrustInput = 0f;
+            flight.engineAudioFade = 0f;
+            flight.engineAudioPitchOverride = 0f;
+        }
+
+        StopShipMotion();
+        FoldSFoils();
+
+        if (landingZone != null)
+            landingZone.radius = Mathf.Max(1f, boardingRadius);
+
+        UpdateLandingMarker();
+    }
+
     private void Start()
     {
         EnsureReferences();

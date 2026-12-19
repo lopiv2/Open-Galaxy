@@ -11,6 +11,10 @@ public class ExitMenu : MonoBehaviour
 
     public void ExitGame()
     {
+        // Escape -> return to main menu must persist the current situation
+        // (space / planet ship / on-foot position and context).
+        GalaxySaveManager.SaveCurrentGalaxyMode();
+
         AudioFunctions.UnmuteSelectedAudio("voicevolume");
         AudioFunctions.UnmuteSelectedAudio("externalvolume");
         AudioFunctions.UnmuteSelectedAudio("enginevolume");

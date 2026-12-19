@@ -49,4 +49,16 @@ El bus es **de instancia** (propiedad de `GameSession`), no un nuevo singleton e
 
 ## Verificación
 
-`Tools → Open Galaxy → Test Game Core (H2)` ejecuta `GameCoreSelfTest.RunAll()`: pausa/escalado/ticks, política offline, arrays de estado, IDs estables, orden y aislamiento del bus y round-trip del snapshot. `Tools → Open Galaxy → Test Save Migration (H2)` ejecuta `GalaxySaveSelfTest.RunAll()`: migración v1→v5 (incluido `onPlanet` desde saves v4), snapshots dentro de `GalaxySaveData`, round-trip de contexto/posiciones, IDs estables y cadena de backups. No requieren play mode, en línea con `AGENTS.md`. La compilación está limpia; el guardado/Continue con contexto espacio/planeta/a pie fue verificado por el usuario en Play Mode (2026-12-19) y no se ejecutó automáticamente desde el agente.
+`Tools → Open Galaxy → Test Game Core (H2)` ejecuta `GameCoreSelfTest.RunAll()`: pausa/escalado/ticks, política offline, arrays de estado, IDs estables, orden y aislamiento del bus y round-trip del snapshot. `Tools → Open Galaxy → Test Save Migration (H2)` ejecuta `GalaxySaveSelfTest.RunAll()`: migración v1→v5 (incluido `onPlanet` desde saves v4), snapshots dentro de `GalaxySaveData`, round-trip de contexto/posiciones, IDs estables y cadena de backups. No requieren play mode, en línea con `AGENTS.md`.
+
+## Resultados de validación H2 (2026-12-19)
+
+- Editor/self-tests puros: `GameCoreSelfTest.RunAll() == true` y `GalaxySaveSelfTest.RunAll() == true` (0 fallos).
+- Pruebas de disco sobre carpeta temporal (sin tocar partidas reales):
+  - migración de archivo v1→v5 y normalización de arrays/campos opacos: OK;
+  - corrupción del archivo principal con fallback a `.bak`: OK;
+  - corrupción de principal y `.bak` con fallback a `.bak2`: OK;
+  - rechazo de versión futura `CurrentVersion + 1`: OK;
+  - `WriteAtomic` tres generaciones: `main=GEN3, bak=GEN2, bak2=GEN1`, sin `.tmp` residual: OK.
+- Guardado/Continue con contexto espacio / nave en planeta / personaje a pie verificado por el usuario en Play Mode: OK.
+- Compilación Unity: 0 errores.

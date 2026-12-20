@@ -60,7 +60,10 @@ All paths relative to repo root unless marked absolute.
 - `Scripts/Galaxy/GalaxyModeScreen.cs` (958, untracked/new) + `GalaxyCharacterCreator.cs` (303, untracked/new)
   + `GalaxyCharacterPreview.cs` (355, untracked/new) — dedicated character screen (MainMenu-styled dropdown
   rows, 3D preview on isolated layer 30): name (16-char trim, randomizer), 5 species (only `human`+`ithorian`
-  have real prefabs, rest `isProxy`), 4 professions (ship/foot speed multipliers), faction/ship/laser/planet.
+  have real prefabs, rest `isProxy`), 7 professions (Pilot, Mercenary, Bounty hunter,
+  Diplomatic, Engineer, Smuggler, Explorer — ship/foot speed multipliers, JSON catalog),
+  faction/ship/laser/planet. Species has a single entry per type (`twilek`); the profession
+  (+ gender) dropdown picks the model via `professionPrefabs` (female falls back to male for now).
   **Hardcoded tables — the data-driven migration is Milestone 02 work, do not re-hardcode further.**
 - `Scripts/Galaxy/GalaxyPlanetEntry.cs` (~2050 lines) — space↔planet gateway: X near `navbuoy` beacon (150 m)
   or surface → fade → hide distant sphere → radius 15→60 km → spawn `TerrainStreamer` + hybrid clouds

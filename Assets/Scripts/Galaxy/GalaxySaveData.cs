@@ -45,6 +45,10 @@ public class GalaxySaveData
     public string characterName = "Rookie";
     public string species = "human";
     public string profession = "pilot";
+    public string gender = "male";
+    public string skinColor = "default";
+    public string jacketColor = "default";
+    public string clothesColor = "default";
     public Vector3 shipPosition;
     public Vector3 shipRotation;
     public bool shipLanded = true;
@@ -447,7 +451,18 @@ public static class GalaxySaveManager
         GalaxyModeFunctions.SelectedLaserColor = string.IsNullOrEmpty(data.laserColor) ? "red" : data.laserColor;
         GalaxyCharacterCreator.CharacterName = string.IsNullOrEmpty(data.characterName) ? "Rookie" : data.characterName;
         GalaxyCharacterCreator.SelectedSpeciesId = string.IsNullOrEmpty(data.species) ? "human" : data.species;
+        if (GalaxyCharacterCreator.SelectedSpeciesId == "twilek_explorer_male")
+        {
+            GalaxyCharacterCreator.SelectedSpeciesId = "twilek";
+        }
+
+        GalaxyCharacterCreator.SelectedGender = string.Equals(data.gender, "female", StringComparison.OrdinalIgnoreCase)
+            ? GalaxyCharacterCreator.GenderFemale
+            : GalaxyCharacterCreator.GenderMale;
         GalaxyCharacterCreator.SelectedProfessionId = string.IsNullOrEmpty(data.profession) ? "pilot" : data.profession;
+        GalaxyCharacterCreator.SelectedSkinColor = string.IsNullOrEmpty(data.skinColor) ? "default" : data.skinColor;
+        GalaxyCharacterCreator.SelectedJacketColor = string.IsNullOrEmpty(data.jacketColor) ? "default" : data.jacketColor;
+        GalaxyCharacterCreator.SelectedClothesColor = string.IsNullOrEmpty(data.clothesColor) ? "default" : data.clothesColor;
         GroundCharacterController.SelectPilotPrefab(GalaxyCharacterCreator.GetPilotPrefabResource());
 
         // M01: apply the RPG section immediately (profile is scene-independent;
@@ -515,6 +530,10 @@ public static class GalaxySaveManager
         data.characterName = GalaxyCharacterCreator.CharacterName;
         data.species = GalaxyCharacterCreator.SelectedSpeciesId;
         data.profession = GalaxyCharacterCreator.SelectedProfessionId;
+        data.gender = GalaxyCharacterCreator.SelectedGender;
+        data.skinColor = GalaxyCharacterCreator.SelectedSkinColor;
+        data.jacketColor = GalaxyCharacterCreator.SelectedJacketColor;
+        data.clothesColor = GalaxyCharacterCreator.SelectedClothesColor;
         data.shipPosition = scene.mainShip.transform.position;
         data.shipRotation = scene.mainShip.transform.eulerAngles;
         data.shipLanded = GalaxyPlanetEntry.IsLanded;

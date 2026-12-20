@@ -1,4 +1,5 @@
 using System;
+using UnityEngine;
 
 // M02 - Species catalog DTO. Lives in Resources/files/SpeciesTypes.json
 // (same JsonUtility idiom as ShipTypes/WeaponTypes). `type` is the stable
@@ -21,6 +22,36 @@ public class SpeciesType
     public int attrTechnique;
     public string bonusText;
     public bool isProxy;
+    // Optional tint selector slots (e.g. twi'lek skin/jacket/clothes).
+    // Null/empty = species has no colorable materials.
+    public ColorSlotType[] colorSlots;
+    // Optional profession -> prefab variants (e.g. twi'lek explorer).
+    // "*" profession = wildcard fallback for every profession.
+    public ProfessionPrefabType[] professionPrefabs;
+}
+
+[Serializable]
+public class ProfessionPrefabType
+{
+    public string profession;
+    public string gender;
+    public string prefabResource;
+}
+
+[Serializable]
+public class ColorOptionType
+{
+    public string id;
+    public string label;
+    public Color tint;
+}
+
+[Serializable]
+public class ColorSlotType
+{
+    public string slot;
+    public string label;
+    public ColorOptionType[] options;
 }
 
 [Serializable]

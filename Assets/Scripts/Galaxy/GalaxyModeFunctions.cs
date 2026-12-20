@@ -257,6 +257,22 @@ public static class GalaxyModeFunctions
         RefreshCharacterUI();
     }
 
+    // Called from the Galaxy Character screen gender dropdown.
+    public static void SelectGalaxyGender(string gender)
+    {
+        GalaxyCharacterCreator.SetGender(gender);
+        MainMenuFunctions.OutputMenuMessage("Gender: " + GalaxyCharacterCreator.SelectedGender);
+        RefreshCharacterUI();
+    }
+
+    // Called from the Galaxy Character screen color dropdowns.
+    public static void SelectGalaxyCharacterColor(string slot, string colorId)
+    {
+        GalaxyCharacterCreator.SetCharacterColor(slot, colorId);
+        MainMenuFunctions.OutputMenuMessage("Color " + slot + ": " + GalaxyCharacterCreator.GetSelectedColorId(slot));
+        RefreshCharacterUI();
+    }
+
     public static void SetGalaxyCharacterName(string playerName)
     {
         GalaxyCharacterCreator.SetCharacterName(playerName);

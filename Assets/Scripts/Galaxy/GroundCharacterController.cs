@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -94,6 +95,7 @@ public class GroundCharacterController : MonoBehaviour
     private OGCamera disabledOGCamera;
     private AudioSource mutedEngine;
     private GroundFootprints footprints;
+    private readonly List<Material> characterClonedMaterials = new List<Material>();
     private CharacterController body;
     private float verticalVelocity;
     private bool airborne;
@@ -463,6 +465,7 @@ public class GroundCharacterController : MonoBehaviour
         character = Instantiate(pilotPrefab, new Vector3(spawn.x, ground + groundOffset, spawn.z), Quaternion.identity);
         character.name = "GroundCharacter_" + pilotPrefab.name;
         character.SetActive(true);
+        GalaxyCharacterCreator.ApplyCharacterColors(character, characterClonedMaterials);
 
         animator = character.GetComponent<Animator>();
 
@@ -773,6 +776,16 @@ public class GroundCharacterController : MonoBehaviour
         active = false;
         testSceneOverride = null;
         SyncGameStateOnFoot(false);
+
+        for (int i = 0; i < characterClonedMaterials.Count; i++)
+        {
+            if (characterClonedMaterials[i] != null)
+            {
+                Destroy(characterClonedMaterials[i]);
+            }
+        }
+
+        characterClonedMaterials.Clear();
 
         if (character != null)
         {

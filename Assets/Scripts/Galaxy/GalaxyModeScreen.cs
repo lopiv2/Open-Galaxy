@@ -472,6 +472,8 @@ public class GalaxyModeScreen : MonoBehaviour
 
         BuildNameSection();
         BuildSpeciesSection();
+        BuildGenderSection();
+        BuildColorSections();
         BuildProfessionSection();
         BuildFactionSection();
         BuildShipSection();
@@ -592,6 +594,77 @@ public class GalaxyModeScreen : MonoBehaviour
             });
 
         NewNote("* Placeholder visual: reuses an existing 3D model.");
+    }
+
+    // Gender dropdown (only for species with gendered profession variants).
+    // Hoy la hembra twi'lek cae al modelo macho por el fallback del JSON.
+    private void BuildGenderSection()
+    {
+        if (GalaxyCharacterCreator.SupportsGenderSelection() == false)
+        {
+            return;
+        }
+
+        List<string> options = new List<string> { "Male", "Female" };
+        int selected = GalaxyCharacterCreator.SelectedGender == GalaxyCharacterCreator.GenderFemale ? 1 : 0;
+
+        NewDropdownRow("GENDER", options, selected,
+            (int index) =>
+            {
+                GalaxyModeFunctions.SelectGalaxyGender(index == 1
+                    ? GalaxyCharacterCreator.GenderFemale
+                    : GalaxyCharacterCreator.GenderMale);
+            });
+
+        NewNote("Female model pending: male model is used for now.");
+    }
+
+    // Color tint dropdowns (slots definidos en SpeciesTypes.json por especie).
+    private void BuildColorSections()
+    {
+        GalaxyCharacterCreator.SpeciesDef def = GalaxyCharacterCreator.GetSelectedSpecies();
+
+        if (def == null || def.colorSlots == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < def.colorSlots.Count; i++)
+        {
+            GalaxyCharacterCreator.ColorSlotDef slotDef = def.colorSlots[i];
+
+            if (slotDef != null && slotDef.options != null && slotDef.options.Count > 0)
+            {
+                BuildColorDropdown(slotDef.label, slotDef.options,
+                    GalaxyCharacterCreator.GetSelectedColorId(slotDef.slot), slotDef.slot);
+            }
+        }
+    }
+
+    private void BuildColorDropdown(string title, List<GalaxyCharacterCreator.ColorOption> palette,
+        string selectedId, string slot)
+    {
+        List<string> options = new List<string>();
+        int selected = 0;
+
+        for (int i = 0; i < palette.Count; i++)
+        {
+            if (palette[i] != null && palette[i].id == selectedId)
+            {
+                selected = options.Count;
+            }
+
+            options.Add(palette[i] != null ? palette[i].label : "?");
+        }
+
+        NewDropdownRow(title, options, selected,
+            (int index) =>
+            {
+                if (index >= 0 && index < palette.Count && palette[index] != null)
+                {
+                    GalaxyModeFunctions.SelectGalaxyCharacterColor(slot, palette[index].id);
+                }
+            });
     }
 
     private void BuildProfessionSection()

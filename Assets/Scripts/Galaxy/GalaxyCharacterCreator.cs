@@ -14,6 +14,215 @@ public static class GalaxyCharacterCreator
     public static string SelectedSpeciesId = "human";
     public static string SelectedProfessionId = "pilot";
 
+    // Genero del personaje (solo especies con variantes por genero en
+    // SpeciesTypes.json; el femenino cae al modelo macho hasta que exista).
+    public const string GenderMale = "male";
+    public const string GenderFemale = "female";
+    public static string SelectedGender = GenderMale;
+
+    // ---- Colores de personaje (tintes sobre los 3 materiales del twi'lek) ----
+    // Los materiales llevan un atlas pintado; la seleccion multiplica
+    // _BaseColor/_Color en clones por instancia (nunca el asset compartido).
+    public const string ColorSlotSkin = "skin";
+    public const string ColorSlotJacket = "jacket";
+    public const string ColorSlotClothes = "clothes";
+
+    public static string SelectedSkinColor = "default";
+    public static string SelectedJacketColor = "default";
+    public static string SelectedClothesColor = "default";
+
+    public class ColorOption
+    {
+        public string id;
+        public string label;
+        public Color tint;
+
+        public ColorOption(string id, string label, Color tint)
+        {
+            this.id = id;
+            this.label = label;
+            this.tint = tint;
+        }
+    }
+
+    public class ColorSlotDef
+    {
+        public string slot;
+        public string label;
+        public List<ColorOption> options;
+    }
+
+    public class ProfessionPrefabDef
+    {
+        public string profession;
+        public string gender;
+        public string prefabResource;
+    }
+
+    private static readonly Color DefaultTint = new Color(0.906f, 0.906f, 0.906f, 1f);
+
+    // Paletas de color: ver colorSlots en Resources/files/SpeciesTypes.json.
+
+    public static bool SupportsCharacterColors()
+    {
+        return SupportsCharacterColors(SelectedSpeciesId);
+    }
+
+    public static bool SupportsCharacterColors(string speciesId)
+    {
+        SpeciesDef def = FindSpecies(speciesId);
+        return def != null && def.colorSlots != null && def.colorSlots.Count > 0;
+    }
+
+    private static SpeciesDef FindSpecies(string speciesId)
+    {
+        if (string.IsNullOrEmpty(speciesId))
+        {
+            return null;
+        }
+
+        List<SpeciesDef> all = GetSpecies();
+
+        for (int i = 0; i < all.Count; i++)
+        {
+            if (all[i] != null && string.Equals(all[i].id, speciesId, System.StringComparison.OrdinalIgnoreCase))
+            {
+                return all[i];
+            }
+        }
+
+        return null;
+    }
+
+    public static string GetSelectedColorId(string slot)
+    {
+        if (slot == ColorSlotSkin) return SelectedSkinColor;
+        if (slot == ColorSlotJacket) return SelectedJacketColor;
+        if (slot == ColorSlotClothes) return SelectedClothesColor;
+        return "default";
+    }
+
+    public static void SetCharacterColor(string slot, string colorId)
+    {
+        string id = string.IsNullOrEmpty(colorId) ? "default" : colorId.ToLowerInvariant();
+
+        if (slot == ColorSlotSkin) SelectedSkinColor = id;
+        else if (slot == ColorSlotJacket) SelectedJacketColor = id;
+        else if (slot == ColorSlotClothes) SelectedClothesColor = id;
+    }
+
+    private static Color GetTintForSlot(string slot, string colorId)
+    {
+        SpeciesDef def = FindSpecies(SelectedSpeciesId);
+
+        if (def != null && def.colorSlots != null && string.IsNullOrEmpty(colorId) == false)
+        {
+            for (int s = 0; s < def.colorSlots.Count; s++)
+            {
+                ColorSlotDef slotDef = def.colorSlots[s];
+
+                if (slotDef == null || slotDef.slot != slot || slotDef.options == null)
+                {
+                    continue;
+                }
+
+                for (int i = 0; i < slotDef.options.Count; i++)
+                {
+                    ColorOption option = slotDef.options[i];
+
+                    if (option != null && option.id == colorId)
+                    {
+                        return option.tint;
+                    }
+                }
+            }
+        }
+
+        return DefaultTint;
+    }
+
+    private static string DetectColorSlot(Material material, int slotIndex)
+    {
+        string name = material != null ? material.name.ToLowerInvariant() : "";
+
+        if (name.Contains("skin")) return ColorSlotSkin;
+        if (name.Contains("jacket")) return ColorSlotJacket;
+        if (name.Contains("cloth")) return ColorSlotClothes;
+
+        // Orden de slots del FBX del twi'lek: Clothes, Jacket, Skin.
+        if (slotIndex == 0) return ColorSlotClothes;
+        if (slotIndex == 1) return ColorSlotJacket;
+        if (slotIndex == 2) return ColorSlotSkin;
+
+        return null;
+    }
+
+    // Aplica los tintes seleccionados clonando los materiales del renderer
+    // (acceder a .materials ya clona). Los clones creados se anotan en
+    // ownedClones para poder destruirlos con la instancia.
+    public static void ApplyCharacterColors(GameObject root, List<Material> ownedClones)
+    {
+        if (root == null || SupportsCharacterColors() == false)
+        {
+            return;
+        }
+
+        Color skinTint = GetTintForSlot(ColorSlotSkin, SelectedSkinColor);
+        Color jacketTint = GetTintForSlot(ColorSlotJacket, SelectedJacketColor);
+        Color clothesTint = GetTintForSlot(ColorSlotClothes, SelectedClothesColor);
+
+        foreach (Renderer renderer in root.GetComponentsInChildren<Renderer>(true))
+        {
+            if (renderer == null)
+            {
+                continue;
+            }
+
+            Material[] mats = renderer.materials;
+            bool changed = false;
+
+            for (int i = 0; i < mats.Length; i++)
+            {
+                Material mat = mats[i];
+
+                if (mat == null)
+                {
+                    continue;
+                }
+
+                string slot = DetectColorSlot(mat, i);
+                Color tint;
+
+                if (slot == ColorSlotSkin) tint = skinTint;
+                else if (slot == ColorSlotJacket) tint = jacketTint;
+                else if (slot == ColorSlotClothes) tint = clothesTint;
+                else continue;
+
+                if (mat.HasProperty("_BaseColor"))
+                {
+                    mat.SetColor("_BaseColor", tint);
+                }
+
+                if (mat.HasProperty("_Color"))
+                {
+                    mat.SetColor("_Color", tint);
+                }
+
+                changed = true;
+
+                if (ownedClones != null && ownedClones.Contains(mat) == false)
+                {
+                    ownedClones.Add(mat);
+                }
+            }
+
+            if (changed)
+            {
+                renderer.materials = mats;
+            }
+        }
+    }
+
     public class SpeciesDef
     {
         public string id;
@@ -34,6 +243,13 @@ public static class GalaxyCharacterCreator
         public int attrIntelligence;
         public int attrCharisma;
         public int attrTechnique;
+
+        // Tint selector slots from SpeciesTypes.json (null = no colorable materials).
+        public List<ColorSlotDef> colorSlots;
+
+        // Profession -> prefab variants from SpeciesTypes.json (null = siempre prefabResource).
+        // La profesion elegida en el desplegable decide el modelo; "*" = comodin.
+        public List<ProfessionPrefabDef> professionPrefabs;
 
         public SpeciesDef(string id, string displayName, string description,
             string prefabResource, float walk, float run, string bonusText, bool isProxy = false)
@@ -170,15 +386,91 @@ public static class GalaxyCharacterCreator
             if (s == null || string.IsNullOrEmpty(s.type))
                 continue;
 
-            result.Add(new SpeciesDef(
+            SpeciesDef def = new SpeciesDef(
                 s.type, s.displayName ?? s.type, s.description ?? "",
                 string.IsNullOrEmpty(s.prefabResource) ? "objects/characters/rebel_pilot" : s.prefabResource,
                 s.walkMultiplier, s.runMultiplier, s.bonusText ?? "", s.isProxy,
                 s.attrStrength, s.attrEndurance, s.attrAgility, s.attrPerception,
-                s.attrIntelligence, s.attrCharisma, s.attrTechnique));
+                s.attrIntelligence, s.attrCharisma, s.attrTechnique);
+            def.colorSlots = MapColorSlots(s.colorSlots);
+            def.professionPrefabs = MapProfessionPrefabs(s.professionPrefabs);
+            result.Add(def);
         }
 
         return result;
+    }
+
+    private static List<ColorSlotDef> MapColorSlots(ColorSlotType[] slots)
+    {
+        if (slots == null || slots.Length == 0)
+        {
+            return null;
+        }
+
+        List<ColorSlotDef> result = new List<ColorSlotDef>();
+
+        for (int i = 0; i < slots.Length; i++)
+        {
+            ColorSlotType slot = slots[i];
+
+            if (slot == null || string.IsNullOrEmpty(slot.slot) || slot.options == null)
+            {
+                continue;
+            }
+
+            ColorSlotDef slotDef = new ColorSlotDef();
+            slotDef.slot = slot.slot;
+            slotDef.label = string.IsNullOrEmpty(slot.label) ? slot.slot.ToUpperInvariant() : slot.label;
+            slotDef.options = new List<ColorOption>();
+
+            for (int o = 0; o < slot.options.Length; o++)
+            {
+                ColorOptionType option = slot.options[o];
+
+                if (option == null || string.IsNullOrEmpty(option.id))
+                {
+                    continue;
+                }
+
+                slotDef.options.Add(new ColorOption(
+                    option.id, string.IsNullOrEmpty(option.label) ? option.id : option.label, option.tint));
+            }
+
+            if (slotDef.options.Count > 0)
+            {
+                result.Add(slotDef);
+            }
+        }
+
+        return result.Count > 0 ? result : null;
+    }
+
+    private static List<ProfessionPrefabDef> MapProfessionPrefabs(ProfessionPrefabType[] entries)
+    {
+        if (entries == null || entries.Length == 0)
+        {
+            return null;
+        }
+
+        List<ProfessionPrefabDef> result = new List<ProfessionPrefabDef>();
+
+        for (int i = 0; i < entries.Length; i++)
+        {
+            ProfessionPrefabType entry = entries[i];
+
+            if (entry == null || string.IsNullOrEmpty(entry.prefabResource))
+            {
+                continue;
+            }
+
+            ProfessionPrefabDef def = new ProfessionPrefabDef();
+            def.profession = string.IsNullOrEmpty(entry.profession) ? "*" : entry.profession;
+            def.gender = string.IsNullOrEmpty(entry.gender) ? null : entry.gender.ToLowerInvariant();
+            def.prefabResource = entry.prefabResource;
+            result.Add(def);
+        }
+
+        return result.Count > 0 ? result : null;
     }
 
     private static List<SpeciesDef> BuildLegacySpecies()
@@ -196,9 +488,9 @@ public static class GalaxyCharacterCreator
             "+5% on-foot run speed."));
         legacy.Add(new SpeciesDef(
             "twilek", "Twi'lek",
-            "Agile and elusive. Uses the human pilot as a provisional visual.",
-            "objects/characters/rebel_pilot", 1.1f, 1.1f,
-            "+10% on-foot speed.", true));
+            "Agile and elusive.",
+            "objects/characters/twilek_explorer_male", 1.1f, 1.1f,
+            "+10% on-foot speed.", false));
         legacy.Add(new SpeciesDef(
             "zabrak", "Zabrak",
             "Tenacious and disciplined. Uses the human pilot as a provisional visual.",
@@ -268,23 +560,41 @@ public static class GalaxyCharacterCreator
             "Dogfighting ace. Lives in the cockpit.",
             "Ship +10% top speed.", 1.1f, 1f, 1f));
         legacy.Add(new ProfessionDef(
-            "commando", "Commando",
-            "Elite infantry. Runs and endures on foot.",
+            "mercenary", "Mercenary",
+            "Soldier for hire. Runs and endures on foot.",
             "+15% on-foot run.", 1f, 1f, 1.15f));
+        legacy.Add(new ProfessionDef(
+            "bounty_hunter", "Bounty hunter",
+            "Tracks marks for credits. Balanced and dangerous.",
+            "Foot +5% walk, +10% run.", 1f, 1.05f, 1.1f));
+        legacy.Add(new ProfessionDef(
+            "diplomatic", "Diplomatic",
+            "Silver-tongued envoy. Wins rooms, not fights.",
+            "Charisma +2, Intelligence +1.", 1f, 1f, 1f));
+        legacy.Add(new ProfessionDef(
+            "engineer", "Engineer",
+            "Versatile: tunes the ship and trots without tiring.",
+            "Ship +5%, run +5%.", 1.05f, 1f, 1.05f));
         legacy.Add(new ProfessionDef(
             "smuggler", "Smuggler",
             "Fast on foot and elusive on the ground.",
             "+10% on-foot walk and run.", 1f, 1.1f, 1.1f));
         legacy.Add(new ProfessionDef(
-            "engineer", "Engineer",
-            "Versatile: tunes the ship and trots without tiring.",
-            "Ship +5%, run +5%.", 1.05f, 1f, 1.05f));
+            "explorer", "Explorer",
+            "Pathfinder of the Outer Rim. Keen eyes, sure feet.",
+            "Ship +5%, foot +5% walk / +10% run.", 1.05f, 1.05f, 1.1f));
 
         return legacy;
     }
 
     public static SpeciesDef GetSpeciesDef(string id)
     {
+        // saves antiguos: la antigua entrada por modelo ahora es la especie unica
+        if (id == "twilek_explorer_male")
+        {
+            id = "twilek";
+        }
+
         foreach (SpeciesDef s in GetSpecies())
         {
             if (s != null && s.id == id)
@@ -298,6 +608,12 @@ public static class GalaxyCharacterCreator
 
     public static ProfessionDef GetProfessionDef(string id)
     {
+        // saves antiguos: commando paso a llamarse mercenary
+        if (id == "commando")
+        {
+            id = "mercenary";
+        }
+
         foreach (ProfessionDef p in GetProfessions())
         {
             if (p != null && p.id == id)
@@ -322,7 +638,58 @@ public static class GalaxyCharacterCreator
     public static string GetPilotPrefabResource()
     {
         SpeciesDef s = GetSelectedSpecies();
-        return s != null ? s.prefabResource : "objects/characters/rebel_pilot";
+
+        if (s == null)
+        {
+            return "objects/characters/rebel_pilot";
+        }
+
+        // La especie es unica (p. ej. "twilek"); profesion + genero eligen
+        // el modelo. Prioridad: profesion+genero > profesion > genero > "*"
+        // (sin genero) > prefabResource de la especie. Asi la hembra hoy
+        // cae al modelo macho cuando aun no hay prefab femenino.
+        if (s.professionPrefabs != null)
+        {
+            string gender = string.IsNullOrEmpty(SelectedGender) ? GenderMale : SelectedGender;
+            ProfessionPrefabDef best = null;
+            int bestScore = -1;
+
+            for (int i = 0; i < s.professionPrefabs.Count; i++)
+            {
+                ProfessionPrefabDef entry = s.professionPrefabs[i];
+
+                if (entry == null || string.IsNullOrEmpty(entry.prefabResource))
+                {
+                    continue;
+                }
+
+                bool profMatch = string.Equals(entry.profession, SelectedProfessionId, System.StringComparison.OrdinalIgnoreCase);
+                bool profWild = entry.profession == "*";
+                bool genMatch = string.IsNullOrEmpty(entry.gender) == false && entry.gender != "*"
+                    && string.Equals(entry.gender, gender, System.StringComparison.OrdinalIgnoreCase);
+                bool genWild = string.IsNullOrEmpty(entry.gender) || entry.gender == "*";
+
+                int score = -1;
+
+                if (profMatch && genMatch) score = 4;
+                else if (profMatch && genWild) score = 3;
+                else if (profWild && genMatch) score = 2;
+                else if (profWild && genWild) score = 1;
+
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = entry;
+                }
+            }
+
+            if (best != null)
+            {
+                return best.prefabResource;
+            }
+        }
+
+        return s.prefabResource;
     }
 
     public static void SetSpecies(string id)
@@ -335,7 +702,7 @@ public static class GalaxyCharacterCreator
         }
 
         SelectedSpeciesId = def.id;
-        GroundCharacterController.SelectPilotPrefab(def.prefabResource);
+        GroundCharacterController.SelectPilotPrefab(GetPilotPrefabResource());
     }
 
     public static void SetProfession(string id)
@@ -348,6 +715,37 @@ public static class GalaxyCharacterCreator
         }
 
         SelectedProfessionId = def.id;
+        GroundCharacterController.SelectPilotPrefab(GetPilotPrefabResource());
+    }
+
+    public static void SetGender(string gender)
+    {
+        SelectedGender = string.Equals(gender, GenderFemale, System.StringComparison.OrdinalIgnoreCase)
+            ? GenderFemale
+            : GenderMale;
+        GroundCharacterController.SelectPilotPrefab(GetPilotPrefabResource());
+    }
+
+    public static bool SupportsGenderSelection()
+    {
+        SpeciesDef def = GetSelectedSpecies();
+
+        if (def == null || def.professionPrefabs == null)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < def.professionPrefabs.Count; i++)
+        {
+            ProfessionPrefabDef entry = def.professionPrefabs[i];
+
+            if (entry != null && string.IsNullOrEmpty(entry.gender) == false && entry.gender != "*")
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static void SetCharacterName(string name)

@@ -17,17 +17,26 @@
       "bonusText": "Ship +10% top speed.",
       "startingCredits": 100,
       "startingItems": [
-        { "itemId": "medkit", "count": 1 },
-        { "itemId": "water_ration", "count": 2 }
+        {
+          "itemId": "medkit",
+          "count": 1
+        },
+        {
+          "itemId": "water_ration",
+          "count": 2
+        }
       ],
-      "startingWeapons": ["dh17_blaster", "dl44_heavy"],
+      "startingWeapons": [
+        "dh17_blaster",
+        "dl44_heavy"
+      ],
       "startingArmor": "",
       "startingStanding": []
     },
     {
-      "type": "commando",
-      "displayName": "Commando",
-      "description": "Elite infantry. Runs and endures on foot.",
+      "type": "mercenary",
+      "displayName": "Mercenary",
+      "description": "Soldier for hire. Runs and endures on foot.",
       "shipSpeedMultiplier": 1.0,
       "footWalkMultiplier": 1.0,
       "footRunMultiplier": 1.15,
@@ -41,34 +50,81 @@
       "bonusText": "+15% on-foot run.",
       "startingCredits": 50,
       "startingItems": [
-        { "itemId": "medkit", "count": 2 }
+        {
+          "itemId": "medkit",
+          "count": 2
+        }
       ],
-      "startingWeapons": ["dh17_blaster", "dl44_heavy"],
+      "startingWeapons": [
+        "dh17_blaster",
+        "dl44_heavy"
+      ],
       "startingArmor": "plastoid_vest",
       "startingStanding": []
     },
     {
-      "type": "smuggler",
-      "displayName": "Smuggler",
-      "description": "Fast on foot and elusive on the ground.",
+      "type": "bounty_hunter",
+      "displayName": "Bounty hunter",
+      "description": "Tracks marks for credits. Balanced and dangerous.",
       "shipSpeedMultiplier": 1.0,
-      "footWalkMultiplier": 1.1,
+      "footWalkMultiplier": 1.05,
       "footRunMultiplier": 1.1,
+      "attrStrength": 1,
+      "attrEndurance": 0,
+      "attrAgility": 0,
+      "attrPerception": 1,
+      "attrIntelligence": 0,
+      "attrCharisma": 0,
+      "attrTechnique": 0,
+      "bonusText": "Foot +5% walk, +10% run.",
+      "startingCredits": 200,
+      "startingItems": [
+        {
+          "itemId": "medkit",
+          "count": 1
+        },
+        {
+          "itemId": "data_spike",
+          "count": 1
+        }
+      ],
+      "startingWeapons": [
+        "dh17_blaster",
+        "dl44_heavy"
+      ],
+      "startingArmor": "plastoid_vest",
+      "startingStanding": []
+    },
+    {
+      "type": "diplomatic",
+      "displayName": "Diplomatic",
+      "description": "Silver-tongued envoy. Wins rooms, not fights.",
+      "shipSpeedMultiplier": 1.0,
+      "footWalkMultiplier": 1.0,
+      "footRunMultiplier": 1.0,
       "attrStrength": 0,
       "attrEndurance": 0,
-      "attrAgility": 1,
+      "attrAgility": 0,
       "attrPerception": 0,
-      "attrIntelligence": 0,
-      "attrCharisma": 1,
+      "attrIntelligence": 1,
+      "attrCharisma": 2,
       "attrTechnique": 0,
-      "bonusText": "+10% on-foot walk and run.",
-      "startingCredits": 150,
+      "bonusText": "Charisma +2, Intelligence +1.",
+      "startingCredits": 250,
       "startingItems": [
-        { "itemId": "data_spike", "count": 1 },
-        { "itemId": "power_cell", "count": 2 }
+        {
+          "itemId": "medkit",
+          "count": 1
+        },
+        {
+          "itemId": "water_ration",
+          "count": 2
+        }
       ],
-      "startingWeapons": ["dh17_blaster", "dl44_heavy"],
-      "startingArmor": "flight_jacket",
+      "startingWeapons": [
+        "dh17_blaster"
+      ],
+      "startingArmor": "",
       "startingStanding": []
     },
     {
@@ -88,11 +144,90 @@
       "bonusText": "Ship +5%, run +5%.",
       "startingCredits": 100,
       "startingItems": [
-        { "itemId": "power_cell", "count": 3 },
-        { "itemId": "scrap_metal", "count": 4 }
+        {
+          "itemId": "power_cell",
+          "count": 3
+        },
+        {
+          "itemId": "scrap_metal",
+          "count": 4
+        }
       ],
-      "startingWeapons": ["dh17_blaster", "dl44_heavy"],
+      "startingWeapons": [
+        "dh17_blaster",
+        "dl44_heavy"
+      ],
       "startingArmor": "",
+      "startingStanding": []
+    },
+    {
+      "type": "smuggler",
+      "displayName": "Smuggler",
+      "description": "Fast on foot and elusive on the ground.",
+      "shipSpeedMultiplier": 1.0,
+      "footWalkMultiplier": 1.1,
+      "footRunMultiplier": 1.1,
+      "attrStrength": 0,
+      "attrEndurance": 0,
+      "attrAgility": 1,
+      "attrPerception": 0,
+      "attrIntelligence": 0,
+      "attrCharisma": 1,
+      "attrTechnique": 0,
+      "bonusText": "+10% on-foot walk and run.",
+      "startingCredits": 150,
+      "startingItems": [
+        {
+          "itemId": "data_spike",
+          "count": 1
+        },
+        {
+          "itemId": "power_cell",
+          "count": 2
+        }
+      ],
+      "startingWeapons": [
+        "dh17_blaster",
+        "dl44_heavy"
+      ],
+      "startingArmor": "flight_jacket",
+      "startingStanding": []
+    },
+    {
+      "type": "explorer",
+      "displayName": "Explorer",
+      "description": "Pathfinder of the Outer Rim. Keen eyes, sure feet.",
+      "shipSpeedMultiplier": 1.05,
+      "footWalkMultiplier": 1.05,
+      "footRunMultiplier": 1.1,
+      "attrStrength": 0,
+      "attrEndurance": 1,
+      "attrAgility": 1,
+      "attrPerception": 1,
+      "attrIntelligence": 0,
+      "attrCharisma": 0,
+      "attrTechnique": 0,
+      "bonusText": "Ship +5%, foot +5% walk / +10% run.",
+      "startingCredits": 75,
+      "startingItems": [
+        {
+          "itemId": "medkit",
+          "count": 1
+        },
+        {
+          "itemId": "water_ration",
+          "count": 3
+        },
+        {
+          "itemId": "power_cell",
+          "count": 1
+        }
+      ],
+      "startingWeapons": [
+        "dh17_blaster",
+        "dl44_heavy"
+      ],
+      "startingArmor": "flight_jacket",
       "startingStanding": []
     }
   ]

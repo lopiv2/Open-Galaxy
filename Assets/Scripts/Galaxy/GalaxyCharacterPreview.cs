@@ -24,6 +24,8 @@ public class GalaxyCharacterPreview : MonoBehaviour
     private RenderTexture rt;
     private GameObject model;
     private string currentPrefab;
+    private readonly List<Material> clonedMaterials = new List<Material>();
+    private string appliedColorsKey;
     private readonly Dictionary<Camera, int> savedMasks = new Dictionary<Camera, int>();
 
     // Localiza el contenedor persistente bajo el contenido del scroll o lo crea.
@@ -152,6 +154,14 @@ public class GalaxyCharacterPreview : MonoBehaviour
             RebuildModel(prefabResource);
         }
 
+        string colorKey = ColorKey();
+
+        if (model != null && appliedColorsKey != colorKey)
+        {
+            GalaxyCharacterCreator.ApplyCharacterColors(model, clonedMaterials);
+            appliedColorsKey = colorKey;
+        }
+
         if (caption != null)
         {
             caption.text = GalaxyCharacterCreator.GetSelectedSpecies().displayName
@@ -198,6 +208,7 @@ public class GalaxyCharacterPreview : MonoBehaviour
             rt = null;
         }
 
+        DestroyClonedMaterials();
         model = null;
         currentPrefab = null;
     }
@@ -293,8 +304,31 @@ public class GalaxyCharacterPreview : MonoBehaviour
         light.range = 40f;
     }
 
+    private static string ColorKey()
+    {
+        return GalaxyCharacterCreator.SelectedSkinColor + "|"
+            + GalaxyCharacterCreator.SelectedJacketColor + "|"
+            + GalaxyCharacterCreator.SelectedClothesColor;
+    }
+
+    private void DestroyClonedMaterials()
+    {
+        for (int i = 0; i < clonedMaterials.Count; i++)
+        {
+            if (clonedMaterials[i] != null)
+            {
+                Destroy(clonedMaterials[i]);
+            }
+        }
+
+        clonedMaterials.Clear();
+        appliedColorsKey = null;
+    }
+
     private void RebuildModel(string resource)
     {
+        DestroyClonedMaterials();
+
         if (model != null)
         {
             Destroy(model);
@@ -336,6 +370,57 @@ public class GalaxyCharacterPreview : MonoBehaviour
         }
 
         model.SetActive(true);
+        GalaxyCharacterCreator.ApplyCharacterColors(model, clonedMaterials);
+        appliedColorsKey = ColorKey();
+        FrameModel();
+    }
+
+    // Centra y encuadra el modelo por sus bounds reales para que prefabs con
+    // pivote/escala distintos (p. ej. twi'lek vs rebel_pilot) se vean igual.
+    private void FrameModel()
+    {
+        if (model == null || cam == null)
+        {
+            return;
+        }
+
+        Renderer[] renderers = model.GetComponentsInChildren<Renderer>(true);
+        if (renderers == null || renderers.Length == 0)
+        {
+            return;
+        }
+
+        Bounds bounds = renderers[0].bounds;
+        for (int i = 1; i < renderers.Length; i++)
+        {
+            if (renderers[i] != null)
+            {
+                bounds.Encapsulate(renderers[i].bounds);
+            }
+        }
+
+        Vector3 center = bounds.center;
+        Vector3 extents = bounds.extents;
+        if (extents.y <= 0.001f)
+        {
+            return;
+        }
+
+        // Apoya los pies en PreviewPos.y y centra en XZ.
+        model.transform.position += new Vector3(
+            PreviewPos.x - center.x,
+            PreviewPos.y - bounds.min.y,
+            PreviewPos.z - center.z);
+
+        float height = extents.y * 2f;
+        float midY = PreviewPos.y + extents.y;
+
+        float halfH = height * 0.55f;
+        float distance = halfH / Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+        distance = Mathf.Clamp(distance, 2.5f, 12f);
+
+        cam.transform.position = PreviewPos + new Vector3(0f, midY + height * 0.08f, distance);
+        cam.transform.LookAt(PreviewPos + new Vector3(0f, midY - height * 0.05f, 0f));
     }
 
     private static void SetLayerRecursive(Transform root, int layer)

@@ -49,6 +49,13 @@ gameplay → RPG. Ningún sistema de gameplay depende de `RPG/*`.
 - Especies y profesiones viven en `Resources/files/SpeciesTypes.json` y
   `ProfessionTypes.json` (mismos multiplicadores que la tabla hardcodeada +
   modificadores de atributo, equipo/créditos/reputación inicial).
+- **Profesiones cerradas (7, en inglés):** `pilot` (Pilot), `mercenary`
+  (Mercenary), `bounty_hunter` (Bounty hunter), `diplomatic` (Diplomatic),
+  `engineer` (Engineer), `smuggler` (Smuggler), `explorer` (Explorer).
+  La antigua `commando` es ahora `mercenary` (alias para saves antiguos).
+- Especie única por tipo: `twilek` (sin entrada por modelo). El modelo lo
+  elige la profesión (+ género) vía `professionPrefabs` en `SpeciesTypes.json`;
+  hoy todo el twi'lek usa el explorer macho, incluida la hembra por fallback.
 - `RPG/Character/`: DTOs (`SpeciesType`, `ProfessionType`), `CharacterCatalogFunctions`
   (carga + validación + `ApplyStartingAttributes/Kit`), `RPGNewGame` (evento `new_game_started`).
 - `GalaxyCharacterCreator` mantiene su API pública; ahora mapea el catálogo (fallback legacy si falta el JSON).

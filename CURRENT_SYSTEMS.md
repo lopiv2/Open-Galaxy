@@ -59,12 +59,19 @@ All paths relative to repo root unless marked absolute.
   faction/ship/laser/character setters, `MapDisplayOffsets` (Geonosis only).
 - `Scripts/Galaxy/GalaxyModeScreen.cs` (958, untracked/new) + `GalaxyCharacterCreator.cs` (303, untracked/new)
   + `GalaxyCharacterPreview.cs` (355, untracked/new) — dedicated character screen (MainMenu-styled dropdown
-  rows, 3D preview on isolated layer 30): name (16-char trim, randomizer), 5 species (only `human`+`ithorian`
-  have real prefabs, rest `isProxy`), 7 professions (Pilot, Mercenary, Bounty hunter,
-  Diplomatic, Engineer, Smuggler, Explorer — ship/foot speed multipliers, JSON catalog),
-  faction/ship/laser/planet. Species has a single entry per type (`twilek`); the profession
-  (+ gender) dropdown picks the model via `professionPrefabs` (female falls back to male for now).
-  **Hardcoded tables — the data-driven migration is Milestone 02 work, do not re-hardcode further.**
+  rows, 3D preview on isolated layer 30): name (16-char trim, randomizer), species/professions from the JSON
+  catalogs (not hardcoded), faction/ship/laser/planet. **Modular bodies+heads (2026-12-21):** the BODY is
+  chosen by profession (`ProfessionTypes.json` `bodyPrefabResource`/`bodyOptions`, dropdown BODY) and the
+  HEAD by species (`SpeciesTypes.json` `headOptions`, dropdown HEAD): headless body prefabs under
+  `Resources/objects/characters/` (`twilek_explorer`, `zabrak_explorer`) carry `CharacterHeadSlot`, which
+  hangs the species head prefab (`heads/*_head_01`) from the `mixamorig:Head` bone; `CharacterHeadData`
+  (reference bone lossy/height/rotation) normalizes scale/offset across rigs. Species with heads today:
+  `twilek`, `zabrak`, `mon_calamari`, `rodian` (+ legacy integrated-head `human`/`ithorian`/`jawa`;
+  `wookiee` still proxy). Per-species skin `colorSlots` tint by material name (`skin`/`head`→skin;
+  `eye`/`cornea`/`horn` never tint). Prefabs are (re)built by editor menu
+  `Galaxy > Build Explorer Body+Head Test Prefabs` (`Assets/Editor/GalaxyTwilekPrefabBuilder.cs`); choices
+  persist as `headId`/`bodyId` in `galaxy_save.json`. Pending: female bodies/heads, NPC migration to the
+  new prefabs, Play-Mode validation of preview/spawn combos.
 - `Scripts/Galaxy/GalaxyPlanetEntry.cs` (~2050 lines) — space↔planet gateway: X near `navbuoy` beacon (150 m)
   or surface → fade → hide distant sphere → radius 15→60 km → spawn `TerrainStreamer` + hybrid clouds
   (3–6 shells + billboard puffs + horizon wall + whiteout) + weather/day-night/ocean/clock; `MinClearance=25 m`
@@ -86,6 +93,8 @@ All paths relative to repo root unless marked absolute.
 - `Scripts/Galaxy/FootWeaponCombat.cs` (1189) — foot shooter: F/Y draw/holster, LMB/RT fire, R/X reload,
   center-ray aim, shared ship bolt pipeline + tracer + muzzle light, animator layers, crosshair reuse,
   vehicle interlock, F5 quicksave. Catalog `WeaponTypes.json` — **currently 1 entry (`dh17_blaster`)**.
+  Holstering plays the draw clip in reverse (manual normalized-time scrub with the Animator paused — the
+  speed=-1 `Holster` state does not run backwards via `Play`) and then returns to Idle.
 - `Scripts/Galaxy/PilotableVehicle.cs` (671) + `PilotableWalkerVehicle.cs` (1069) — drivable speeder (hover
   physics, dust, engine loop) + walker (terrain clamp, step block, reticle turrets, Q/Tab weapon cycle);
   definitions in `VehiclesTypes.json` (speeds, sounds, turret mounts).

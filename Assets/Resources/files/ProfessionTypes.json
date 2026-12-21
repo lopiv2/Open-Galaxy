@@ -208,6 +208,21 @@
       "attrCharisma": 0,
       "attrTechnique": 0,
       "bonusText": "Ship +5%, foot +5% walk / +10% run.",
+      "bodyPrefabResource": "objects/characters/twilek_explorer",
+      "bodyOptions": [
+        {
+          "id": "twilek_explorer",
+          "label": "Twi'lek Explorer Body",
+          "prefabResource": "objects/characters/twilek_explorer",
+          "gender": "male"
+        },
+        {
+          "id": "zabrak_explorer",
+          "label": "Zabrak Explorer Body",
+          "prefabResource": "objects/characters/zabrak_explorer",
+          "gender": "male"
+        }
+      ],
       "startingCredits": 75,
       "startingItems": [
         {

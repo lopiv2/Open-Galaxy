@@ -21,6 +21,11 @@ and extends `galaxy_save.json` monotonically (v1 → v2 → …). Milestones map
   `ApplyShipBonuses` multiplier pattern.
 - Acceptance: add a new species/profession via JSON only; proxies explicitly flagged until models exist.
 - MVP: 1 (create character), 2 (species/profession/faction).
+- Status 2026-12-21: JSON catalogs wired (species/professions/attributes/kits). Modular character system
+  landed: headless profession bodies (`twilek_explorer`, `zabrak_explorer`; BODY dropdown) × species heads
+  attached to the Head bone at runtime (`twilek`, `zabrak`, `mon_calamari`, `rodian`; HEAD dropdown,
+  per-species skin color slots). Remaining: female variants, NPC migration to the new prefabs, more
+  species/bodies, Play-Mode validation pass. See CURRENT_SYSTEMS.md §3 and Trello Hito 3.
 
 ## M03 — Ground Combat (make foot play a real loop)
 

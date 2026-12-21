@@ -424,14 +424,14 @@ public class FootWeaponCombat : MonoBehaviour
             weaponInstance = null;
             muzzle = null;
 
-            // Enfunde inverso: el estado Holster lleva el mismo clip a
-            // velocidad -1 y se entra posicionado al final (Play con
-            // normalizedTime 1). Instantaneo (al subir al vehiculo): sin
-            // reverso, la transicion a Driving toma la base directamente.
-            if (instant == false && animator != null && walker != null && HasState(animator, "Holster"))
+            // Enfunde inverso: el estado Holster (velocidad -1) NO retrocede
+            // al entrar con Play (el tiempo normalizado sube y la pose queda
+            // congelada en el final), asi que se barre el estado de desenfunde
+            // hacia atras a mano (ver HolsterRoutine). Instantaneo (al subir
+            // al vehiculo): sin reverso, Driving toma la base directamente.
+            if (instant == false && animator != null && walker != null && HasState(animator, def.drawClip))
             {
-                try { animator.Play("Holster", 0, 1f); } catch (System.Exception) { }
-                StartCoroutine(HolsterRoutine());
+                StartCoroutine(HolsterRoutine(animator, def));
             }
             else if (animator != null && HasState(animator, "Idle"))
             {
@@ -496,26 +496,51 @@ public class FootWeaponCombat : MonoBehaviour
         aimWeightRoutine = null;
     }
 
-    // Espera el reverso completo y vuelve a Idle, salvo que el jugador haya
-    // vuelto a desenfundar a mitad (armed == true: Draw ya tomo el control).
-    private IEnumerator HolsterRoutine()
+    // Enfunde: reproduce el estado de desenfunde al reves barriendo el tiempo
+    // normalizado de 1 a 0 con el Animator pausado (speed 0 + Play/Update por
+    // frame), y al terminar vuelve a Idle. Si el jugador desenfunda a mitad
+    // (armed == true), restaura la velocidad y Draw toma el control.
+    private IEnumerator HolsterRoutine(Animator animator, FootWeaponType def)
     {
-        GroundCharacterController walker = GroundCharacterController.Instance;
-        Animator animator = walker != null ? walker.CharacterAnimator : null;
-        float wait = 2f;
+        if (animator == null || def == null)
+            yield break;
 
-        if (animator != null)
+        float prevSpeed = animator.speed;
+        float duration = def.drawTime > 0f ? def.drawTime : 0.45f;
+
+        try
         {
-            try
-            {
-                AnimatorClipInfo[] clips = animator.GetCurrentAnimatorClipInfo(0);
-                if (clips != null && clips.Length > 0 && clips[0].clip != null)
-                    wait = Mathf.Max(0.2f, clips[0].clip.length);
-            }
-            catch (System.Exception) { }
+            animator.speed = 0f;
+            animator.Play(def.drawClip, 0, 0.999f);
+            animator.Update(0.001f);
+
+            AnimatorClipInfo[] clips = animator.GetCurrentAnimatorClipInfo(0);
+            if (clips != null && clips.Length > 0 && clips[0].clip != null)
+                duration = Mathf.Max(0.1f, clips[0].clip.length);
+        }
+        catch (System.Exception)
+        {
+            try { animator.speed = prevSpeed; } catch (System.Exception) { }
+            yield break;
         }
 
-        yield return new WaitForSeconds(wait);
+        float t = 0.999f;
+
+        while (t > 0f && armed == false && animator != null)
+        {
+            t -= Time.deltaTime / duration;
+
+            try
+            {
+                animator.Play(def.drawClip, 0, Mathf.Clamp01(t));
+                animator.Update(0.001f);
+            }
+            catch (System.Exception) { break; }
+
+            yield return null;
+        }
+
+        try { animator.speed = prevSpeed; } catch (System.Exception) { }
 
         GroundCharacterController walkerAfter = GroundCharacterController.Instance;
         Animator animatorAfter = walkerAfter != null ? walkerAfter.CharacterAnimator : null;

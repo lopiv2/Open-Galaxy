@@ -265,6 +265,22 @@ public static class GalaxyModeFunctions
         RefreshCharacterUI();
     }
 
+    // Called from the Galaxy Character screen BODY dropdown.
+    public static void SelectGalaxyBody(string bodyId)
+    {
+        GalaxyCharacterCreator.SetBody(bodyId);
+        MainMenuFunctions.OutputMenuMessage("Body: " + GalaxyCharacterCreator.SelectedBodyId);
+        RefreshCharacterUI();
+    }
+
+    // Called from the Galaxy Character screen HEAD dropdown.
+    public static void SelectGalaxyHead(string headId)
+    {
+        GalaxyCharacterCreator.SetHead(headId);
+        MainMenuFunctions.OutputMenuMessage("Head: " + GalaxyCharacterCreator.SelectedHeadId);
+        RefreshCharacterUI();
+    }
+
     // Called from the Galaxy Character screen color dropdowns.
     public static void SelectGalaxyCharacterColor(string slot, string colorId)
     {

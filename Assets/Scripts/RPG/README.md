@@ -53,9 +53,13 @@ gameplay → RPG. Ningún sistema de gameplay depende de `RPG/*`.
   (Mercenary), `bounty_hunter` (Bounty hunter), `diplomatic` (Diplomatic),
   `engineer` (Engineer), `smuggler` (Smuggler), `explorer` (Explorer).
   La antigua `commando` es ahora `mercenary` (alias para saves antiguos).
-- Especie única por tipo: `twilek` (sin entrada por modelo). El modelo lo
-  elige la profesión (+ género) vía `professionPrefabs` en `SpeciesTypes.json`;
-  hoy todo el twi'lek usa el explorer macho, incluida la hembra por fallback.
+- Especie única por tipo. **Cuerpo por profesión, cabeza por especie**
+  (2026-12-21): los prefabs de cuerpo van sin cabeza (`twilek_explorer`,
+  `zabrak_explorer`, con `CharacterHeadSlot`) y la cabeza de la especie se
+  cuelga del hueso `mixamorig:Head` al instanciar (`heads/*_head_01` +
+  `CharacterHeadData` de normalización). Dropdowns BODY (profesión:
+  `bodyOptions`) y HEAD (especie: `headOptions`); femeninas pendientes
+  (fallback a macho). Registro completo en Trello (Hito 3) y CURRENT_SYSTEMS.md §3.
 - `RPG/Character/`: DTOs (`SpeciesType`, `ProfessionType`), `CharacterCatalogFunctions`
   (carga + validación + `ApplyStartingAttributes/Kit`), `RPGNewGame` (evento `new_game_started`).
 - `GalaxyCharacterCreator` mantiene su API pública; ahora mapea el catálogo (fallback legacy si falta el JSON).
@@ -67,6 +71,9 @@ gameplay → RPG. Ningún sistema de gameplay depende de `RPG/*`.
 1. Añade una fila en `SpeciesTypes.json` (`type` único en minúsculas).
 2. `prefabResource`: ruta bajo `Resources/` del modelo. Si no existe, pon `"isProxy": true`
    y un `prefabResource` existente: el validador lo fuerza igualmente con un warning.
+   Con cabeza modular: prefab en `Resources/objects/characters/heads/` +
+   fila en `headOptions` (y `colorSlots` de piel si aplica); hornear con el
+   menú `Galaxy > Build Explorer Body+Head Test Prefabs`.
 3. Atributos entre −3 y +3 (se suman a la base 5), multiplicadores entre 0.5 y 2.0.
 4. Al arrancar, el log avisa de filas inválidas (se saltan, no rompen el juego).
 

@@ -46,6 +46,8 @@ public class GalaxySaveData
     public string species = "human";
     public string profession = "pilot";
     public string gender = "male";
+    public string headId = "";
+    public string bodyId = "";
     public string skinColor = "default";
     public string jacketColor = "default";
     public string clothesColor = "default";
@@ -460,6 +462,8 @@ public static class GalaxySaveManager
             ? GalaxyCharacterCreator.GenderFemale
             : GalaxyCharacterCreator.GenderMale;
         GalaxyCharacterCreator.SelectedProfessionId = string.IsNullOrEmpty(data.profession) ? "pilot" : data.profession;
+        GalaxyCharacterCreator.SelectedHeadId = string.IsNullOrEmpty(data.headId) ? "" : data.headId;
+        GalaxyCharacterCreator.SelectedBodyId = string.IsNullOrEmpty(data.bodyId) ? "" : data.bodyId;
         GalaxyCharacterCreator.SelectedSkinColor = string.IsNullOrEmpty(data.skinColor) ? "default" : data.skinColor;
         GalaxyCharacterCreator.SelectedJacketColor = string.IsNullOrEmpty(data.jacketColor) ? "default" : data.jacketColor;
         GalaxyCharacterCreator.SelectedClothesColor = string.IsNullOrEmpty(data.clothesColor) ? "default" : data.clothesColor;
@@ -531,6 +535,8 @@ public static class GalaxySaveManager
         data.species = GalaxyCharacterCreator.SelectedSpeciesId;
         data.profession = GalaxyCharacterCreator.SelectedProfessionId;
         data.gender = GalaxyCharacterCreator.SelectedGender;
+        data.headId = GalaxyCharacterCreator.SelectedHeadId;
+        data.bodyId = GalaxyCharacterCreator.SelectedBodyId;
         data.skinColor = GalaxyCharacterCreator.SelectedSkinColor;
         data.jacketColor = GalaxyCharacterCreator.SelectedJacketColor;
         data.clothesColor = GalaxyCharacterCreator.SelectedClothesColor;

@@ -465,6 +465,7 @@ public class GroundCharacterController : MonoBehaviour
         character = Instantiate(pilotPrefab, new Vector3(spawn.x, ground + groundOffset, spawn.z), Quaternion.identity);
         character.name = "GroundCharacter_" + pilotPrefab.name;
         character.SetActive(true);
+        GalaxyCharacterCreator.ApplySelectedHead(character);
         GalaxyCharacterCreator.ApplyCharacterColors(character, characterClonedMaterials);
 
         animator = character.GetComponent<Animator>();

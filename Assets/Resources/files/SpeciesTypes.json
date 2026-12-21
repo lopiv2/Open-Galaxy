@@ -1,362 +1,595 @@
 {
-    "speciesTypesData": [
+  "speciesTypesData": [
+    {
+      "type": "human",
+      "displayName": "Human",
+      "description": "Versatile and balanced. The galactic standard.",
+      "prefabResource": "objects/characters/rebel_pilot",
+      "walkMultiplier": 1.0,
+      "runMultiplier": 1.0,
+      "attrStrength": 0,
+      "attrEndurance": 0,
+      "attrAgility": 0,
+      "attrPerception": 0,
+      "attrIntelligence": 0,
+      "attrCharisma": 1,
+      "attrTechnique": 1,
+      "bonusText": "No penalties.",
+      "isProxy": false,
+      "colorSlots": [],
+      "professionPrefabs": []
+    },
+    {
+      "type": "ithorian",
+      "displayName": "Ithorian",
+      "description": "Tall with a long stride. Patient and resilient.",
+      "prefabResource": "objects/characters/ithorian_rebel",
+      "walkMultiplier": 1.0,
+      "runMultiplier": 1.0499999523162842,
+      "attrStrength": 0,
+      "attrEndurance": 1,
+      "attrAgility": 0,
+      "attrPerception": 1,
+      "attrIntelligence": 0,
+      "attrCharisma": 0,
+      "attrTechnique": 0,
+      "bonusText": "+5% on-foot run speed.",
+      "isProxy": false,
+      "colorSlots": [],
+      "professionPrefabs": []
+    },
+    {
+      "type": "twilek",
+      "displayName": "Twi'lek",
+      "description": "Agile and elusive.",
+      "prefabResource": "objects/characters/twilek_explorer",
+      "walkMultiplier": 1.100000023841858,
+      "runMultiplier": 1.100000023841858,
+      "attrStrength": 0,
+      "attrEndurance": 0,
+      "attrAgility": 1,
+      "attrPerception": 0,
+      "attrIntelligence": 0,
+      "attrCharisma": 1,
+      "attrTechnique": 0,
+      "bonusText": "+10% on-foot speed.",
+      "isProxy": false,
+      "colorSlots": [
         {
-            "type": "human",
-            "displayName": "Human",
-            "description": "Versatile and balanced. The galactic standard.",
-            "prefabResource": "objects/characters/rebel_pilot",
-            "walkMultiplier": 1.0,
-            "runMultiplier": 1.0,
-            "attrStrength": 0,
-            "attrEndurance": 0,
-            "attrAgility": 0,
-            "attrPerception": 0,
-            "attrIntelligence": 0,
-            "attrCharisma": 1,
-            "attrTechnique": 1,
-            "bonusText": "No penalties.",
-            "isProxy": false,
-            "colorSlots": [],
-            "professionPrefabs": []
+          "slot": "skin",
+          "label": "SKIN COLOR",
+          "options": [
+            {
+              "id": "default",
+              "label": "Default (green)",
+              "tint": {
+                "r": 0.906000018119812,
+                "g": 0.906000018119812,
+                "b": 0.906000018119812,
+                "a": 1.0
+              }
+            },
+            {
+              "id": "rutian",
+              "label": "Rutian Blue",
+              "tint": {
+                "r": 0.2594340145587921,
+                "g": 0.5403143167495728,
+                "b": 1.0,
+                "a": 1.0
+              }
+            },
+            {
+              "id": "lethan",
+              "label": "Lethan Red",
+              "tint": {
+                "r": 1.7000000476837158,
+                "g": 0.4000000059604645,
+                "b": 0.44999998807907104,
+                "a": 1.0
+              }
+            },
+            {
+              "id": "golden",
+              "label": "Golden Yellow",
+              "tint": {
+                "r": 1.600000023841858,
+                "g": 1.25,
+                "b": 0.44999998807907104,
+                "a": 1.0
+              }
+            },
+            {
+              "id": "orange",
+              "label": "Orange",
+              "tint": {
+                "r": 1.600000023841858,
+                "g": 0.8500000238418579,
+                "b": 0.4000000059604645,
+                "a": 1.0
+              }
+            },
+            {
+              "id": "purple",
+              "label": "Purple",
+              "tint": {
+                "r": 1.100000023841858,
+                "g": 0.5,
+                "b": 1.600000023841858,
+                "a": 1.0
+              }
+            },
+            {
+              "id": "pale",
+              "label": "Pale",
+              "tint": {
+                "r": 1.5,
+                "g": 1.350000023841858,
+                "b": 1.25,
+                "a": 1.0
+              }
+            }
+          ]
         },
         {
-            "type": "ithorian",
-            "displayName": "Ithorian",
-            "description": "Tall with a long stride. Patient and resilient.",
-            "prefabResource": "objects/characters/ithorian_rebel",
-            "walkMultiplier": 1.0,
-            "runMultiplier": 1.0499999523162842,
-            "attrStrength": 0,
-            "attrEndurance": 1,
-            "attrAgility": 0,
-            "attrPerception": 1,
-            "attrIntelligence": 0,
-            "attrCharisma": 0,
-            "attrTechnique": 0,
-            "bonusText": "+5% on-foot run speed.",
-            "isProxy": false,
-            "colorSlots": [],
-            "professionPrefabs": []
+          "slot": "jacket",
+          "label": "JACKET",
+          "options": [
+            {
+              "id": "default",
+              "label": "Default (brown)",
+              "tint": {
+                "r": 0.906000018119812,
+                "g": 0.906000018119812,
+                "b": 0.906000018119812,
+                "a": 1.0
+              }
+            },
+            {
+              "id": "black",
+              "label": "Black",
+              "tint": {
+                "r": 0.3499999940395355,
+                "g": 0.3499999940395355,
+                "b": 0.3799999952316284,
+                "a": 1.0
+              }
+            },
+            {
+              "id": "red",
+              "label": "Red",
+              "tint": {
+                "r": 1.5,
+                "g": 0.44999998807907104,
+                "b": 0.4000000059604645,
+                "a": 1.0
+              }
+            },
+            {
+              "id": "blue",
+              "label": "Blue",
+              "tint": {
+                "r": 0.44999998807907104,
+                "g": 0.6000000238418579,
+                "b": 1.399999976158142,
+                "a": 1.0
+              }
+            },
+            {
+              "id": "green",
+              "label": "Green",
+              "tint": {
+                "r": 0.5,
+                "g": 1.100000023841858,
+                "b": 0.550000011920929,
+                "a": 1.0
+              }
+            },
+            {
+              "id": "tan",
+              "label": "Tan",
+              "tint": {
+                "r": 1.350000023841858,
+                "g": 1.149999976158142,
+                "b": 0.800000011920929,
+                "a": 1.0
+              }
+            }
+          ]
         },
         {
-            "type": "twilek",
-            "displayName": "Twi'lek",
-            "description": "Agile and elusive.",
-            "prefabResource": "objects/characters/twilek_explorer_male",
-            "walkMultiplier": 1.100000023841858,
-            "runMultiplier": 1.100000023841858,
-            "attrStrength": 0,
-            "attrEndurance": 0,
-            "attrAgility": 1,
-            "attrPerception": 0,
-            "attrIntelligence": 0,
-            "attrCharisma": 1,
-            "attrTechnique": 0,
-            "bonusText": "+10% on-foot speed.",
-            "isProxy": false,
-            "colorSlots": [
-                {
-                    "slot": "skin",
-                    "label": "SKIN COLOR",
-                    "options": [
-                        {
-                            "id": "default",
-                            "label": "Default (green)",
-                            "tint": {
-                                "r": 0.906000018119812,
-                                "g": 0.906000018119812,
-                                "b": 0.906000018119812,
-                                "a": 1.0
-                            }
-                        },
-                        {
-                            "id": "rutian",
-                            "label": "Rutian Blue",
-                            "tint": {
-                                "r": 0.2594340145587921,
-                                "g": 0.5403143167495728,
-                                "b": 1.0,
-                                "a": 1.0
-                            }
-                        },
-                        {
-                            "id": "lethan",
-                            "label": "Lethan Red",
-                            "tint": {
-                                "r": 1.7000000476837158,
-                                "g": 0.4000000059604645,
-                                "b": 0.44999998807907104,
-                                "a": 1.0
-                            }
-                        },
-                        {
-                            "id": "golden",
-                            "label": "Golden Yellow",
-                            "tint": {
-                                "r": 1.600000023841858,
-                                "g": 1.25,
-                                "b": 0.44999998807907104,
-                                "a": 1.0
-                            }
-                        },
-                        {
-                            "id": "orange",
-                            "label": "Orange",
-                            "tint": {
-                                "r": 1.600000023841858,
-                                "g": 0.8500000238418579,
-                                "b": 0.4000000059604645,
-                                "a": 1.0
-                            }
-                        },
-                        {
-                            "id": "purple",
-                            "label": "Purple",
-                            "tint": {
-                                "r": 1.100000023841858,
-                                "g": 0.5,
-                                "b": 1.600000023841858,
-                                "a": 1.0
-                            }
-                        },
-                        {
-                            "id": "pale",
-                            "label": "Pale",
-                            "tint": {
-                                "r": 1.5,
-                                "g": 1.350000023841858,
-                                "b": 1.25,
-                                "a": 1.0
-                            }
-                        }
-                    ]
-                },
-                {
-                    "slot": "jacket",
-                    "label": "JACKET",
-                    "options": [
-                        {
-                            "id": "default",
-                            "label": "Default (brown)",
-                            "tint": {
-                                "r": 0.906000018119812,
-                                "g": 0.906000018119812,
-                                "b": 0.906000018119812,
-                                "a": 1.0
-                            }
-                        },
-                        {
-                            "id": "black",
-                            "label": "Black",
-                            "tint": {
-                                "r": 0.3499999940395355,
-                                "g": 0.3499999940395355,
-                                "b": 0.3799999952316284,
-                                "a": 1.0
-                            }
-                        },
-                        {
-                            "id": "red",
-                            "label": "Red",
-                            "tint": {
-                                "r": 1.5,
-                                "g": 0.44999998807907104,
-                                "b": 0.4000000059604645,
-                                "a": 1.0
-                            }
-                        },
-                        {
-                            "id": "blue",
-                            "label": "Blue",
-                            "tint": {
-                                "r": 0.44999998807907104,
-                                "g": 0.6000000238418579,
-                                "b": 1.399999976158142,
-                                "a": 1.0
-                            }
-                        },
-                        {
-                            "id": "green",
-                            "label": "Green",
-                            "tint": {
-                                "r": 0.5,
-                                "g": 1.100000023841858,
-                                "b": 0.550000011920929,
-                                "a": 1.0
-                            }
-                        },
-                        {
-                            "id": "tan",
-                            "label": "Tan",
-                            "tint": {
-                                "r": 1.350000023841858,
-                                "g": 1.149999976158142,
-                                "b": 0.800000011920929,
-                                "a": 1.0
-                            }
-                        }
-                    ]
-                },
-                {
-                    "slot": "clothes",
-                    "label": "CLOTHES",
-                    "options": [
-                        {
-                            "id": "default",
-                            "label": "Default",
-                            "tint": {
-                                "r": 0.906000018119812,
-                                "g": 0.906000018119812,
-                                "b": 0.906000018119812,
-                                "a": 1.0
-                            }
-                        },
-                        {
-                            "id": "black",
-                            "label": "Black",
-                            "tint": {
-                                "r": 0.4000000059604645,
-                                "g": 0.4000000059604645,
-                                "b": 0.44999998807907104,
-                                "a": 1.0
-                            }
-                        },
-                        {
-                            "id": "navy",
-                            "label": "Navy",
-                            "tint": {
-                                "r": 0.44999998807907104,
-                                "g": 0.6000000238418579,
-                                "b": 1.2999999523162842,
-                                "a": 1.0
-                            }
-                        },
-                        {
-                            "id": "crimson",
-                            "label": "Crimson",
-                            "tint": {
-                                "r": 1.399999976158142,
-                                "g": 0.44999998807907104,
-                                "b": 0.44999998807907104,
-                                "a": 1.0
-                            }
-                        },
-                        {
-                            "id": "olive",
-                            "label": "Olive",
-                            "tint": {
-                                "r": 0.800000011920929,
-                                "g": 1.0,
-                                "b": 0.5,
-                                "a": 1.0
-                            }
-                        },
-                        {
-                            "id": "brown",
-                            "label": "Brown",
-                            "tint": {
-                                "r": 1.25,
-                                "g": 0.949999988079071,
-                                "b": 0.699999988079071,
-                                "a": 1.0
-                            }
-                        }
-                    ]
-                }
-            ],
-            "professionPrefabs": [
-                {
-                    "profession": "*",
-                    "gender": "female",
-                    "prefabResource": "objects/characters/twilek_explorer_male"
-                },
-                {
-                    "profession": "*",
-                    "gender": "male",
-                    "prefabResource": "objects/characters/twilek_explorer_male"
-                },
-                {
-                    "profession": "*",
-                    "gender": "",
-                    "prefabResource": "objects/characters/twilek_explorer_male"
-                }
-            ]
-        },
-        {
-            "type": "zabrak",
-            "displayName": "Zabrak",
-            "description": "Tenacious and disciplined. Uses the human pilot as a provisional visual.",
-            "prefabResource": "objects/characters/rebel_pilot",
-            "walkMultiplier": 1.0499999523162842,
-            "runMultiplier": 1.0499999523162842,
-            "attrStrength": 1,
-            "attrEndurance": 1,
-            "attrAgility": 0,
-            "attrPerception": 0,
-            "attrIntelligence": 0,
-            "attrCharisma": 0,
-            "attrTechnique": 0,
-            "bonusText": "+5% on-foot speed.",
-            "isProxy": true,
-            "colorSlots": [],
-            "professionPrefabs": []
-        },
-        {
-            "type": "wookiee",
-            "displayName": "Wookiee",
-            "description": "Bulky: steady walk but powerful run. Uses the Ithorian as a provisional visual.",
-            "prefabResource": "objects/characters/ithorian_rebel",
-            "walkMultiplier": 0.949999988079071,
-            "runMultiplier": 1.149999976158142,
-            "attrStrength": 2,
-            "attrEndurance": 1,
-            "attrAgility": 0,
-            "attrPerception": 0,
-            "attrIntelligence": 0,
-            "attrCharisma": -1,
-            "attrTechnique": 0,
-            "bonusText": "-5% walk, +15% run.",
-            "isProxy": true,
-            "colorSlots": [],
-            "professionPrefabs": []
-        },
-        {
-            "type": "jawa",
-            "displayName": "Jawa",
-            "description": "",
-            "prefabResource": "objects/characters/jawa",
-            "walkMultiplier": 1.0,
-            "runMultiplier": 1.0,
-            "attrStrength": 0,
-            "attrEndurance": 0,
-            "attrAgility": 0,
-            "attrPerception": 0,
-            "attrIntelligence": 0,
-            "attrCharisma": 0,
-            "attrTechnique": 0,
-            "bonusText": "",
-            "isProxy": false,
-            "colorSlots": [],
-            "professionPrefabs": []
-        },
-        {
-            "type": "twilek_explorer_male",
-            "displayName": "Twi'lek",
-            "description": "",
-            "prefabResource": "objects/characters/twilek_explorer_male",
-            "walkMultiplier": 1.0,
-            "runMultiplier": 1.0,
-            "attrStrength": 0,
-            "attrEndurance": 0,
-            "attrAgility": 0,
-            "attrPerception": 0,
-            "attrIntelligence": 0,
-            "attrCharisma": 0,
-            "attrTechnique": 0,
-            "bonusText": "",
-            "isProxy": false,
-            "colorSlots": [],
-            "professionPrefabs": []
+          "slot": "clothes",
+          "label": "CLOTHES",
+          "options": [
+            {
+              "id": "default",
+              "label": "Default",
+              "tint": {
+                "r": 0.906000018119812,
+                "g": 0.906000018119812,
+                "b": 0.906000018119812,
+                "a": 1.0
+              }
+            },
+            {
+              "id": "black",
+              "label": "Black",
+              "tint": {
+                "r": 0.4000000059604645,
+                "g": 0.4000000059604645,
+                "b": 0.44999998807907104,
+                "a": 1.0
+              }
+            },
+            {
+              "id": "navy",
+              "label": "Navy",
+              "tint": {
+                "r": 0.44999998807907104,
+                "g": 0.6000000238418579,
+                "b": 1.2999999523162842,
+                "a": 1.0
+              }
+            },
+            {
+              "id": "crimson",
+              "label": "Crimson",
+              "tint": {
+                "r": 1.399999976158142,
+                "g": 0.44999998807907104,
+                "b": 0.44999998807907104,
+                "a": 1.0
+              }
+            },
+            {
+              "id": "olive",
+              "label": "Olive",
+              "tint": {
+                "r": 0.800000011920929,
+                "g": 1.0,
+                "b": 0.5,
+                "a": 1.0
+              }
+            },
+            {
+              "id": "brown",
+              "label": "Brown",
+              "tint": {
+                "r": 1.25,
+                "g": 0.949999988079071,
+                "b": 0.699999988079071,
+                "a": 1.0
+              }
+            }
+          ]
         }
-    ]
+      ],
+      "professionPrefabs": [
+        {
+          "profession": "*",
+          "gender": "female",
+          "prefabResource": "objects/characters/twilek_explorer"
+        },
+        {
+          "profession": "*",
+          "gender": "male",
+          "prefabResource": "objects/characters/twilek_explorer"
+        },
+        {
+          "profession": "*",
+          "gender": "",
+          "prefabResource": "objects/characters/twilek_explorer"
+        }
+      ],
+      "headOptions": [
+        {
+          "id": "male_head_01",
+          "label": "Male Head 01",
+          "prefabResource": "objects/characters/heads/twilek_male_head_01",
+          "gender": "male"
+        }
+      ]
+    },
+    {
+      "type": "zabrak",
+      "displayName": "Zabrak",
+      "description": "Tenacious and disciplined.",
+      "prefabResource": "objects/characters/zabrak_explorer",
+      "walkMultiplier": 1.0499999523162842,
+      "runMultiplier": 1.0499999523162842,
+      "attrStrength": 1,
+      "attrEndurance": 1,
+      "attrAgility": 0,
+      "attrPerception": 0,
+      "attrIntelligence": 0,
+      "attrCharisma": 0,
+      "attrTechnique": 0,
+      "bonusText": "+5% on-foot speed.",
+      "isProxy": false,
+      "colorSlots": [
+        {
+          "slot": "skin",
+          "label": "SKIN COLOR",
+          "options": [
+            {
+              "id": "default",
+              "label": "Default",
+              "tint": {
+                "r": 0.906000018119812,
+                "g": 0.906000018119812,
+                "b": 0.906000018119812,
+                "a": 1.0
+              }
+            },
+            {
+              "id": "tan",
+              "label": "Tan",
+              "tint": {
+                "r": 1.350000023841858,
+                "g": 1.149999976158142,
+                "b": 0.800000011920929,
+                "a": 1.0
+              }
+            },
+            {
+              "id": "pale",
+              "label": "Pale",
+              "tint": {
+                "r": 1.5,
+                "g": 1.350000023841858,
+                "b": 1.25,
+                "a": 1.0
+              }
+            },
+            {
+              "id": "reddish",
+              "label": "Reddish",
+              "tint": {
+                "r": 1.600000023841858,
+                "g": 0.6000000059604645,
+                "b": 0.5000000149011612,
+                "a": 1.0
+              }
+            },
+            {
+              "id": "grey",
+              "label": "Grey",
+              "tint": {
+                "r": 0.7000000476837158,
+                "g": 0.7200000286102295,
+                "b": 0.7599999904632568,
+                "a": 1.0
+              }
+            }
+          ]
+        }
+      ],
+      "professionPrefabs": [
+        {
+          "profession": "explorer",
+          "gender": "male",
+          "prefabResource": "objects/characters/zabrak_explorer"
+        },
+        {
+          "profession": "explorer",
+          "gender": "",
+          "prefabResource": "objects/characters/zabrak_explorer"
+        }
+      ],
+      "headOptions": [
+        {
+          "id": "male_head_01",
+          "label": "Male Head 01",
+          "prefabResource": "objects/characters/heads/zabrak_male_head_01",
+          "gender": "male"
+        }
+      ]
+    },
+    {
+      "type": "mon_calamari",
+      "displayName": "Mon Calamari",
+      "description": "Keen-eyed aquatics, calm and clever. Slow on land.",
+      "prefabResource": "objects/characters/twilek_explorer",
+      "walkMultiplier": 0.949999988079071,
+      "runMultiplier": 0.949999988079071,
+      "attrStrength": 0,
+      "attrEndurance": 0,
+      "attrAgility": -1,
+      "attrPerception": 1,
+      "attrIntelligence": 1,
+      "attrCharisma": 0,
+      "attrTechnique": 0,
+      "bonusText": "+1 Perception, +1 Intelligence, -1 Agility, -5% speed on foot.",
+      "isProxy": false,
+      "colorSlots": [
+        {
+          "slot": "skin",
+          "label": "SKIN COLOR",
+          "options": [
+            {
+              "id": "default",
+              "label": "Default (grey-green)",
+              "tint": {
+                "r": 0.906000018119812,
+                "g": 0.906000018119812,
+                "b": 0.906000018119812,
+                "a": 1.0
+              }
+            },
+            {
+              "id": "sage",
+              "label": "Sage Green",
+              "tint": {
+                "r": 0.699999988079071,
+                "g": 0.949999988079071,
+                "b": 0.7500000596046448,
+                "a": 1.0
+              }
+            },
+            {
+              "id": "grey",
+              "label": "Grey",
+              "tint": {
+                "r": 0.7500000596046448,
+                "g": 0.7800000309944153,
+                "b": 0.800000011920929,
+                "a": 1.0
+              }
+            },
+            {
+              "id": "pale",
+              "label": "Pale",
+              "tint": {
+                "r": 1.399999976158142,
+                "g": 1.350000023841858,
+                "b": 1.25,
+                "a": 1.0
+              }
+            },
+            {
+              "id": "rose",
+              "label": "Rose",
+              "tint": {
+                "r": 1.2999999523162842,
+                "g": 0.800000011920929,
+                "b": 0.800000011920929,
+                "a": 1.0
+              }
+            }
+          ]
+        }
+      ],
+      "professionPrefabs": [],
+      "headOptions": [
+        {
+          "id": "head_01",
+          "label": "Mon Calamari Head 01",
+          "prefabResource": "objects/characters/heads/mon_calamari_head_01",
+          "gender": ""
+        }
+      ]
+    },
+    {
+      "type": "rodian",
+      "displayName": "Rodian",
+      "description": "Sharp-eyed hunters with a knack for tracking.",
+      "prefabResource": "objects/characters/twilek_explorer",
+      "walkMultiplier": 1.0499999523162842,
+      "runMultiplier": 1.0499999523162842,
+      "attrStrength": 0,
+      "attrEndurance": 0,
+      "attrAgility": 1,
+      "attrPerception": 1,
+      "attrIntelligence": 0,
+      "attrCharisma": -1,
+      "attrTechnique": 0,
+      "bonusText": "+1 Agility, +1 Perception, -1 Charisma, +5% on-foot speed.",
+      "isProxy": false,
+      "colorSlots": [
+        {
+          "slot": "skin",
+          "label": "SKIN COLOR",
+          "options": [
+            {
+              "id": "default",
+              "label": "Default (green)",
+              "tint": {
+                "r": 0.906000018119812,
+                "g": 0.906000018119812,
+                "b": 0.906000018119812,
+                "a": 1.0
+              }
+            },
+            {
+              "id": "deep",
+              "label": "Deep Green",
+              "tint": {
+                "r": 0.550000011920929,
+                "g": 0.800000011920929,
+                "b": 0.550000011920929,
+                "a": 1.0
+              }
+            },
+            {
+              "id": "teal",
+              "label": "Teal",
+              "tint": {
+                "r": 0.449999988079071,
+                "g": 0.8500000238418579,
+                "b": 0.8500000238418579,
+                "a": 1.0
+              }
+            },
+            {
+              "id": "pale",
+              "label": "Pale Green",
+              "tint": {
+                "r": 1.2000000476837158,
+                "g": 1.350000023841858,
+                "b": 1.0500000014901161,
+                "a": 1.0
+              }
+            },
+            {
+              "id": "grey",
+              "label": "Grey Green",
+              "tint": {
+                "r": 0.7500000596046448,
+                "g": 0.800000011920929,
+                "b": 0.7500000596046448,
+                "a": 1.0
+              }
+            }
+          ]
+        }
+      ],
+      "professionPrefabs": [],
+      "headOptions": [
+        {
+          "id": "head_01",
+          "label": "Rodian Head 01",
+          "prefabResource": "objects/characters/heads/rodian_head_01",
+          "gender": ""
+        }
+      ]
+    },
+    {
+      "type": "wookiee",
+      "displayName": "Wookiee",
+      "description": "Bulky: steady walk but powerful run. Uses the Ithorian as a provisional visual.",
+      "prefabResource": "objects/characters/ithorian_rebel",
+      "walkMultiplier": 0.949999988079071,
+      "runMultiplier": 1.149999976158142,
+      "attrStrength": 2,
+      "attrEndurance": 1,
+      "attrAgility": 0,
+      "attrPerception": 0,
+      "attrIntelligence": 0,
+      "attrCharisma": -1,
+      "attrTechnique": 0,
+      "bonusText": "-5% walk, +15% run.",
+      "isProxy": true,
+      "colorSlots": [],
+      "professionPrefabs": []
+    },
+    {
+      "type": "jawa",
+      "displayName": "Jawa",
+      "description": "",
+      "prefabResource": "objects/characters/jawa",
+      "walkMultiplier": 1.0,
+      "runMultiplier": 1.0,
+      "attrStrength": 0,
+      "attrEndurance": 0,
+      "attrAgility": 0,
+      "attrPerception": 0,
+      "attrIntelligence": 0,
+      "attrCharisma": 0,
+      "attrTechnique": 0,
+      "bonusText": "",
+      "isProxy": false,
+      "colorSlots": [],
+      "professionPrefabs": []
+    }
+  ]
 }

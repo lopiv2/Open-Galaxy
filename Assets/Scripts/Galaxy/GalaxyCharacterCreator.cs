@@ -20,6 +20,14 @@ public static class GalaxyCharacterCreator
     public const string GenderFemale = "female";
     public static string SelectedGender = GenderMale;
 
+    // Cabeza intercambiable elegida (id de headOptions de la especie).
+    // "" = primera opción de la especie (su cabeza por defecto).
+    public static string SelectedHeadId = "";
+
+    // Cuerpo elegido de la profesión (id de bodyOptions). "" = automático
+    // (variante especie+profesión o el cuerpo por defecto de la profesión).
+    public static string SelectedBodyId = "";
+
     // ---- Colores de personaje (tintes sobre los 3 materiales del twi'lek) ----
     // Los materiales llevan un atlas pintado; la seleccion multiplica
     // _BaseColor/_Color en clones por instancia (nunca el asset compartido).
@@ -59,6 +67,38 @@ public static class GalaxyCharacterCreator
         public string prefabResource;
     }
 
+    public class BodyOptionDef
+    {
+        public string id;
+        public string label;
+        public string prefabResource;
+        public string gender;
+
+        public BodyOptionDef(string id, string label, string prefabResource, string gender)
+        {
+            this.id = id;
+            this.label = label;
+            this.prefabResource = prefabResource;
+            this.gender = gender;
+        }
+    }
+
+    public class HeadOptionDef
+    {
+        public string id;
+        public string label;
+        public string prefabResource;
+        public string gender;
+
+        public HeadOptionDef(string id, string label, string prefabResource, string gender)
+        {
+            this.id = id;
+            this.label = label;
+            this.prefabResource = prefabResource;
+            this.gender = gender;
+        }
+    }
+
     private static readonly Color DefaultTint = new Color(0.906f, 0.906f, 0.906f, 1f);
 
     // Paletas de color: ver colorSlots en Resources/files/SpeciesTypes.json.
@@ -72,6 +112,26 @@ public static class GalaxyCharacterCreator
     {
         SpeciesDef def = FindSpecies(speciesId);
         return def != null && def.colorSlots != null && def.colorSlots.Count > 0;
+    }
+
+    private static bool SpeciesHasColorSlot(string slot)
+    {
+        SpeciesDef def = FindSpecies(SelectedSpeciesId);
+
+        if (def == null || def.colorSlots == null)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < def.colorSlots.Count; i++)
+        {
+            if (def.colorSlots[i] != null && def.colorSlots[i].slot == slot)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static SpeciesDef FindSpecies(string speciesId)
@@ -145,9 +205,20 @@ public static class GalaxyCharacterCreator
     {
         string name = material != null ? material.name.ToLowerInvariant() : "";
 
+        // Ojos y similares nunca se tiñen (p. ej. material Eyes de la cabeza
+        // zabrak en el slot 1: sin esto caería al fallback por índice).
+        if (name.Contains("eye") || name.Contains("cornea")) return null;
+
+        // Cuernos/pares en material propio (nombre con "horn"): color fijo,
+        // fuera de los slots de tinte aunque caigan en un índice con fallback.
+        if (name.Contains("horn")) return null;
+
         if (name.Contains("skin")) return ColorSlotSkin;
         if (name.Contains("jacket")) return ColorSlotJacket;
         if (name.Contains("cloth")) return ColorSlotClothes;
+
+        // Cabezas cuyo material no dice "skin" (p. ej. moncala_head_01).
+        if (name.Contains("head")) return ColorSlotSkin;
 
         // Orden de slots del FBX del twi'lek: Clothes, Jacket, Skin.
         if (slotIndex == 0) return ColorSlotClothes;
@@ -197,6 +268,13 @@ public static class GalaxyCharacterCreator
                 else if (slot == ColorSlotJacket) tint = jacketTint;
                 else if (slot == ColorSlotClothes) tint = clothesTint;
                 else continue;
+
+                // La especie solo tiñe los slots que define en su JSON (p. ej.
+                // el zabrak solo piel: manos y cabeza comparten ese slot).
+                if (SpeciesHasColorSlot(slot) == false)
+                {
+                    continue;
+                }
 
                 if (mat.HasProperty("_BaseColor"))
                 {
@@ -251,6 +329,9 @@ public static class GalaxyCharacterCreator
         // La profesion elegida en el desplegable decide el modelo; "*" = comodin.
         public List<ProfessionPrefabDef> professionPrefabs;
 
+        // Cabezas intercambiables del hueso Head (null = el cuerpo lleva su cabeza).
+        public List<HeadOptionDef> headOptions;
+
         public SpeciesDef(string id, string displayName, string description,
             string prefabResource, float walk, float run, string bonusText, bool isProxy = false)
             : this(id, displayName, description, prefabResource, walk, run, bonusText, isProxy,
@@ -303,17 +384,25 @@ public static class GalaxyCharacterCreator
         public string[] startingWeapons;
         public string startingArmor;
 
+        // Cuerpo por profesión (cáscara sin cabeza con CharacterHeadSlot);
+        // vacío = cuerpo de la especie. La cabeza la pone la especie.
+        public string bodyPrefabResource;
+
+        // Cuerpos elegibles de esta profesión (dropdown BODY). Vacío/nulo =
+        // sin elección manual: manda la resolución automática.
+        public List<BodyOptionDef> bodyOptions;
+
         public ProfessionDef(string id, string displayName, string description,
             string bonusText, float ship, float footWalk, float footRun)
             : this(id, displayName, description, bonusText, ship, footWalk, footRun,
-                  0, 0, 0, 0, 0, 0, 0, 0, null, null, "")
+                  0, 0, 0, 0, 0, 0, 0, 0, null, null, "", "")
         {
         }
 
         public ProfessionDef(string id, string displayName, string description,
             string bonusText, float ship, float footWalk, float footRun,
             int aStr, int aEnd, int aAgi, int aPer, int aInt, int aCha, int aTec,
-            int credits, ItemStackEntry[] items, string[] weapons, string armor)
+            int credits, ItemStackEntry[] items, string[] weapons, string armor, string bodyPrefab)
         {
             this.id = id;
             this.displayName = displayName;
@@ -333,6 +422,7 @@ public static class GalaxyCharacterCreator
             this.startingItems = items;
             this.startingWeapons = weapons;
             this.startingArmor = armor;
+            this.bodyPrefabResource = bodyPrefab;
         }
     }
 
@@ -394,6 +484,7 @@ public static class GalaxyCharacterCreator
                 s.attrIntelligence, s.attrCharisma, s.attrTechnique);
             def.colorSlots = MapColorSlots(s.colorSlots);
             def.professionPrefabs = MapProfessionPrefabs(s.professionPrefabs);
+            def.headOptions = MapHeadOptions(s.headOptions);
             result.Add(def);
         }
 
@@ -473,6 +564,34 @@ public static class GalaxyCharacterCreator
         return result.Count > 0 ? result : null;
     }
 
+    private static List<HeadOptionDef> MapHeadOptions(HeadOptionType[] entries)
+    {
+        if (entries == null || entries.Length == 0)
+        {
+            return null;
+        }
+
+        List<HeadOptionDef> result = new List<HeadOptionDef>();
+
+        for (int i = 0; i < entries.Length; i++)
+        {
+            HeadOptionType entry = entries[i];
+
+            if (entry == null || string.IsNullOrEmpty(entry.id) || string.IsNullOrEmpty(entry.prefabResource))
+            {
+                continue;
+            }
+
+            result.Add(new HeadOptionDef(
+                entry.id.ToLowerInvariant(),
+                string.IsNullOrEmpty(entry.label) ? entry.id : entry.label,
+                entry.prefabResource,
+                string.IsNullOrEmpty(entry.gender) ? null : entry.gender.ToLowerInvariant()));
+        }
+
+        return result.Count > 0 ? result : null;
+    }
+
     private static List<SpeciesDef> BuildLegacySpecies()
     {
         List<SpeciesDef> legacy = new List<SpeciesDef>();
@@ -486,11 +605,17 @@ public static class GalaxyCharacterCreator
             "Tall with a long stride. Patient and resilient.",
             "objects/characters/ithorian_rebel", 1f, 1.05f,
             "+5% on-foot run speed."));
-        legacy.Add(new SpeciesDef(
+        SpeciesDef legacyTwilek = new SpeciesDef(
             "twilek", "Twi'lek",
             "Agile and elusive.",
-            "objects/characters/twilek_explorer_male", 1.1f, 1.1f,
-            "+10% on-foot speed.", false));
+            "objects/characters/twilek_explorer", 1.1f, 1.1f,
+            "+10% on-foot speed.", false);
+        legacyTwilek.headOptions = new List<HeadOptionDef>
+        {
+            new HeadOptionDef("male_head_01", "Male Head 01",
+                "objects/characters/heads/twilek_male_head_01", GenderMale)
+        };
+        legacy.Add(legacyTwilek);
         legacy.Add(new SpeciesDef(
             "zabrak", "Zabrak",
             "Tenacious and disciplined. Uses the human pilot as a provisional visual.",
@@ -541,15 +666,46 @@ public static class GalaxyCharacterCreator
             if (p == null || string.IsNullOrEmpty(p.type))
                 continue;
 
-            result.Add(new ProfessionDef(
+            ProfessionDef def = new ProfessionDef(
                 p.type, p.displayName ?? p.type, p.description ?? "",
                 p.bonusText ?? "", p.shipSpeedMultiplier, p.footWalkMultiplier, p.footRunMultiplier,
                 p.attrStrength, p.attrEndurance, p.attrAgility, p.attrPerception,
                 p.attrIntelligence, p.attrCharisma, p.attrTechnique,
-                p.startingCredits, p.startingItems, p.startingWeapons, p.startingArmor ?? ""));
+                p.startingCredits, p.startingItems, p.startingWeapons, p.startingArmor ?? "",
+                p.bodyPrefabResource ?? "");
+            def.bodyOptions = MapBodyOptions(p.bodyOptions);
+            result.Add(def);
         }
 
         return result;
+    }
+
+    private static List<BodyOptionDef> MapBodyOptions(BodyOptionType[] entries)
+    {
+        if (entries == null || entries.Length == 0)
+        {
+            return null;
+        }
+
+        List<BodyOptionDef> result = new List<BodyOptionDef>();
+
+        for (int i = 0; i < entries.Length; i++)
+        {
+            BodyOptionType entry = entries[i];
+
+            if (entry == null || string.IsNullOrEmpty(entry.id) || string.IsNullOrEmpty(entry.prefabResource))
+            {
+                continue;
+            }
+
+            result.Add(new BodyOptionDef(
+                entry.id.ToLowerInvariant(),
+                string.IsNullOrEmpty(entry.label) ? entry.id : entry.label,
+                entry.prefabResource,
+                string.IsNullOrEmpty(entry.gender) ? null : entry.gender.ToLowerInvariant()));
+        }
+
+        return result.Count > 0 ? result : null;
     }
 
     private static List<ProfessionDef> BuildLegacyProfessions()
@@ -579,10 +735,19 @@ public static class GalaxyCharacterCreator
             "smuggler", "Smuggler",
             "Fast on foot and elusive on the ground.",
             "+10% on-foot walk and run.", 1f, 1.1f, 1.1f));
-        legacy.Add(new ProfessionDef(
+        ProfessionDef legacyExplorer = new ProfessionDef(
             "explorer", "Explorer",
             "Pathfinder of the Outer Rim. Keen eyes, sure feet.",
-            "Ship +5%, foot +5% walk / +10% run.", 1.05f, 1.05f, 1.1f));
+            "Ship +5%, foot +5% walk / +10% run.", 1.05f, 1.05f, 1.1f);
+        legacyExplorer.bodyPrefabResource = "objects/characters/twilek_explorer";
+        legacyExplorer.bodyOptions = new List<BodyOptionDef>
+        {
+            new BodyOptionDef("twilek_explorer", "Twi'lek Explorer Body",
+                "objects/characters/twilek_explorer", GenderMale),
+            new BodyOptionDef("zabrak_explorer", "Zabrak Explorer Body",
+                "objects/characters/zabrak_explorer", GenderMale)
+        };
+        legacy.Add(legacyExplorer);
 
         return legacy;
     }
@@ -637,6 +802,20 @@ public static class GalaxyCharacterCreator
 
     public static string GetPilotPrefabResource()
     {
+        // Elección manual de cuerpo de la profesión (dropdown BODY): manda
+        // sobre la resolución automática; la cabeza sigue siendo de la especie.
+        BodyOptionDef chosen = GetExplicitBodyOption();
+
+        if (chosen != null)
+        {
+            return chosen.prefabResource;
+        }
+
+        return ResolveLegacyBodyResource();
+    }
+
+    private static string ResolveLegacyBodyResource()
+    {
         SpeciesDef s = GetSelectedSpecies();
 
         if (s == null)
@@ -644,10 +823,10 @@ public static class GalaxyCharacterCreator
             return "objects/characters/rebel_pilot";
         }
 
-        // La especie es unica (p. ej. "twilek"); profesion + genero eligen
-        // el modelo. Prioridad: profesion+genero > profesion > genero > "*"
-        // (sin genero) > prefabResource de la especie. Asi la hembra hoy
-        // cae al modelo macho cuando aun no hay prefab femenino.
+        // El cuerpo lo manda la PROFESIÓN (cáscara sin cabeza, p. ej. el
+        // explorer); la cabeza la pone la especie (headOptions). Prioridad:
+        // variante especie+profesión (p. ej. cuerpo explorer zabrak) >
+        // cuerpo genérico de la profesión > prefabResource de la especie.
         if (s.professionPrefabs != null)
         {
             string gender = string.IsNullOrEmpty(SelectedGender) ? GenderMale : SelectedGender;
@@ -689,7 +868,121 @@ public static class GalaxyCharacterCreator
             }
         }
 
+        ProfessionDef prof = GetSelectedProfession();
+
+        if (prof != null && string.IsNullOrEmpty(prof.bodyPrefabResource) == false)
+        {
+            return prof.bodyPrefabResource;
+        }
+
         return s.prefabResource;
+    }
+
+    // ---- Cuerpos elegibles de la profesión (dropdown BODY) ----
+
+    public static void SetBody(string bodyId)
+    {
+        SelectedBodyId = string.IsNullOrEmpty(bodyId) ? "" : bodyId.ToLowerInvariant();
+        GroundCharacterController.SelectPilotPrefab(GetPilotPrefabResource());
+    }
+
+    public static bool SupportsBodySelection()
+    {
+        return GetBodyOptions(GetSelectedProfession()).Count > 0;
+    }
+
+    public static List<BodyOptionDef> GetBodyOptions(ProfessionDef def)
+    {
+        List<BodyOptionDef> result = new List<BodyOptionDef>();
+
+        if (def == null || def.bodyOptions == null)
+        {
+            return result;
+        }
+
+        string gender = string.IsNullOrEmpty(SelectedGender) ? GenderMale : SelectedGender;
+
+        for (int i = 0; i < def.bodyOptions.Count; i++)
+        {
+            BodyOptionDef entry = def.bodyOptions[i];
+
+            if (entry == null || string.IsNullOrEmpty(entry.prefabResource))
+            {
+                continue;
+            }
+
+            if (string.IsNullOrEmpty(entry.gender) || entry.gender == "*"
+                || string.Equals(entry.gender, gender, System.StringComparison.OrdinalIgnoreCase))
+            {
+                result.Add(entry);
+            }
+        }
+
+        if (result.Count == 0)
+        {
+            for (int i = 0; i < def.bodyOptions.Count; i++)
+            {
+                BodyOptionDef entry = def.bodyOptions[i];
+
+                if (entry != null && string.IsNullOrEmpty(entry.prefabResource) == false)
+                {
+                    result.Add(entry);
+                }
+            }
+        }
+
+        return result;
+    }
+
+    private static BodyOptionDef GetExplicitBodyOption()
+    {
+        if (string.IsNullOrEmpty(SelectedBodyId))
+        {
+            return null;
+        }
+
+        List<BodyOptionDef> options = GetBodyOptions(GetSelectedProfession());
+
+        for (int i = 0; i < options.Count; i++)
+        {
+            if (string.Equals(options[i].id, SelectedBodyId, System.StringComparison.OrdinalIgnoreCase))
+            {
+                return options[i];
+            }
+        }
+
+        return null;
+    }
+
+    // Opción a marcar en el dropdown: la elegida, o la que coincide con la
+    // resolución automática actual, o la primera.
+    public static BodyOptionDef GetSelectedBodyOption()
+    {
+        List<BodyOptionDef> options = GetBodyOptions(GetSelectedProfession());
+
+        if (options.Count == 0)
+        {
+            return null;
+        }
+
+        BodyOptionDef explicitOption = GetExplicitBodyOption();
+
+        if (explicitOption != null)
+        {
+            return explicitOption;
+        }
+
+        string legacy = ResolveLegacyBodyResource();
+
+        for (int i = 0; i < options.Count; i++)
+        {
+            if (options[i].prefabResource == legacy)
+            {
+                return options[i];
+            }
+        }
+
+        return options[0];
     }
 
     public static void SetSpecies(string id)
@@ -746,6 +1039,125 @@ public static class GalaxyCharacterCreator
         }
 
         return false;
+    }
+
+    // ---- Cabezas intercambiables (dropdown HEAD) ----
+
+    public static void SetHead(string headId)
+    {
+        SelectedHeadId = string.IsNullOrEmpty(headId) ? "" : headId.ToLowerInvariant();
+    }
+
+    public static bool SupportsHeadSelection()
+    {
+        return GetHeadOptions(GetSelectedSpecies()).Count > 0;
+    }
+
+    // Opciones de la especie filtradas por género elegido; si el filtro deja
+    // la lista vacía (p. ej. hembra sin cabeza propia aún) se devuelven todas.
+    public static List<HeadOptionDef> GetHeadOptions(SpeciesDef def)
+    {
+        List<HeadOptionDef> result = new List<HeadOptionDef>();
+
+        if (def == null || def.headOptions == null)
+        {
+            return result;
+        }
+
+        string gender = string.IsNullOrEmpty(SelectedGender) ? GenderMale : SelectedGender;
+
+        for (int i = 0; i < def.headOptions.Count; i++)
+        {
+            HeadOptionDef entry = def.headOptions[i];
+
+            if (entry == null || string.IsNullOrEmpty(entry.prefabResource))
+            {
+                continue;
+            }
+
+            if (string.IsNullOrEmpty(entry.gender) || entry.gender == "*"
+                || string.Equals(entry.gender, gender, System.StringComparison.OrdinalIgnoreCase))
+            {
+                result.Add(entry);
+            }
+        }
+
+        if (result.Count == 0)
+        {
+            for (int i = 0; i < def.headOptions.Count; i++)
+            {
+                HeadOptionDef entry = def.headOptions[i];
+
+                if (entry != null && string.IsNullOrEmpty(entry.prefabResource) == false)
+                {
+                    result.Add(entry);
+                }
+            }
+        }
+
+        return result;
+    }
+
+    public static HeadOptionDef GetSelectedHeadOption()
+    {
+        return GetSelectedHeadOption(GetSelectedSpecies());
+    }
+
+    public static HeadOptionDef GetSelectedHeadOption(SpeciesDef def)
+    {
+        List<HeadOptionDef> options = GetHeadOptions(def);
+
+        if (options.Count == 0)
+        {
+            return null;
+        }
+
+        for (int i = 0; i < options.Count; i++)
+        {
+            if (string.Equals(options[i].id, SelectedHeadId, System.StringComparison.OrdinalIgnoreCase))
+            {
+                return options[i];
+            }
+        }
+
+        return options[0];
+    }
+
+    // Cuelga la cabeza elegida en el CharacterHeadSlot de la raíz (si la
+    // especie del slot es la del jugador; los NPC conservan su defecto).
+    // Llamar tras instanciar, igual que ApplyCharacterColors.
+    public static void ApplySelectedHead(GameObject root)
+    {
+        if (root == null)
+        {
+            return;
+        }
+
+        CharacterHeadSlot slot = root.GetComponentInChildren<CharacterHeadSlot>(true);
+
+        if (slot == null)
+        {
+            return;
+        }
+
+        if (string.IsNullOrEmpty(slot.speciesId) == false && slot.speciesId != SelectedSpeciesId)
+        {
+            return;
+        }
+
+        HeadOptionDef option = GetSelectedHeadOption();
+
+        if (option == null || slot.CurrentPrefabResource == option.prefabResource)
+        {
+            return;
+        }
+
+        GameObject prefab = Resources.Load<GameObject>(option.prefabResource);
+
+        if (prefab != null)
+        {
+            slot.AttachHead(prefab, option.prefabResource);
+        }
     }
 
     public static void SetCharacterName(string name)

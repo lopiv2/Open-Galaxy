@@ -473,8 +473,10 @@ public class GalaxyModeScreen : MonoBehaviour
         BuildNameSection();
         BuildSpeciesSection();
         BuildGenderSection();
+        BuildHeadSection();
         BuildColorSections();
         BuildProfessionSection();
+        BuildBodySection();
         BuildFactionSection();
         BuildShipSection();
         BuildLaserSection();
@@ -619,6 +621,42 @@ public class GalaxyModeScreen : MonoBehaviour
         NewNote("Female model pending: male model is used for now.");
     }
 
+    // HEAD dropdown: cabezas intercambiables de headOptions (SpeciesTypes.json),
+    // solo para especies con cuerpo sin cabeza + CharacterHeadSlot.
+    private void BuildHeadSection()
+    {
+        GalaxyCharacterCreator.SpeciesDef def = GalaxyCharacterCreator.GetSelectedSpecies();
+        List<GalaxyCharacterCreator.HeadOptionDef> options = GalaxyCharacterCreator.GetHeadOptions(def);
+
+        if (options.Count == 0)
+        {
+            return;
+        }
+
+        GalaxyCharacterCreator.HeadOptionDef selectedOption = GalaxyCharacterCreator.GetSelectedHeadOption(def);
+        List<string> labels = new List<string>();
+        int selected = 0;
+
+        for (int i = 0; i < options.Count; i++)
+        {
+            if (selectedOption != null && options[i] != null && options[i].id == selectedOption.id)
+            {
+                selected = options.Count == 0 ? 0 : labels.Count;
+            }
+
+            labels.Add(options[i] != null ? options[i].label : "?");
+        }
+
+        NewDropdownRow("HEAD", labels, selected,
+            (int index) =>
+            {
+                if (index >= 0 && index < options.Count && options[index] != null)
+                {
+                    GalaxyModeFunctions.SelectGalaxyHead(options[index].id);
+                }
+            });
+    }
+
     // Color tint dropdowns (slots definidos en SpeciesTypes.json por especie).
     private void BuildColorSections()
     {
@@ -703,6 +741,42 @@ public class GalaxyModeScreen : MonoBehaviour
         // any selection change, so these always reflect the current pair).
         NewNote("ATRIBUTOS: " + GalaxyCharacterCreator.GetAttributesLine());
         NewNote("EQUIPO INICIAL: " + GalaxyCharacterCreator.GetStartingKitLine());
+    }
+
+    // BODY dropdown: cuerpos elegibles de la profesión (bodyOptions). La
+    // cabeza sigue mandando de la especie, se elija el cuerpo que se elija.
+    private void BuildBodySection()
+    {
+        List<GalaxyCharacterCreator.BodyOptionDef> options =
+            GalaxyCharacterCreator.GetBodyOptions(GalaxyCharacterCreator.GetSelectedProfession());
+
+        if (options.Count == 0)
+        {
+            return;
+        }
+
+        GalaxyCharacterCreator.BodyOptionDef selectedOption = GalaxyCharacterCreator.GetSelectedBodyOption();
+        List<string> labels = new List<string>();
+        int selected = 0;
+
+        for (int i = 0; i < options.Count; i++)
+        {
+            if (selectedOption != null && options[i] != null && options[i].id == selectedOption.id)
+            {
+                selected = labels.Count;
+            }
+
+            labels.Add(options[i] != null ? options[i].label : "?");
+        }
+
+        NewDropdownRow("BODY", labels, selected,
+            (int index) =>
+            {
+                if (index >= 0 && index < options.Count && options[index] != null)
+                {
+                    GalaxyModeFunctions.SelectGalaxyBody(options[index].id);
+                }
+            });
     }
 
     private void BuildFactionSection()

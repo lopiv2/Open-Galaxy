@@ -1,0 +1,235 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &6012777212007307105
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6305272430968233269}
+  - component: {fileID: 6713558355604665434}
+  - component: {fileID: 8459111615017821150}
+  - component: {fileID: 1686058605781203660}
+  - component: {fileID: 4596599763438516565}
+  - component: {fileID: 3282703712803425413}
+  m_Layer: 0
+  m_Name: zabrak_explorer
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6305272430968233269
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6012777212007307105}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 4064257817431846208}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!95 &6713558355604665434
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6012777212007307105}
+  m_Enabled: 1
+  m_Avatar: {fileID: 9000000, guid: 327decec73b42814fa33e5ef514fc215, type: 3}
+  m_Controller: {fileID: 9100000, guid: f68c2322efde1e64f98f3821adc4c3d7, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
+--- !u!143 &8459111615017821150
+CharacterController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6012777212007307105}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Height: 1.8
+  m_Radius: 0.3
+  m_SlopeLimit: 45
+  m_StepOffset: 0.35
+  m_SkinWidth: 0.08
+  m_MinMoveDistance: 0
+  m_Center: {x: 0, y: 0.9, z: 0}
+--- !u!114 &1686058605781203660
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6012777212007307105}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d34797306a3b7b348b0077c3dfd5e5a6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GroundFootprints
+  textureResourcePath: fx/FootPrint_Boot_d
+  normalTextureResourcePath: fx/FootPrint_Boot_n
+  stepDistance: 1.8
+  stepDistanceRun: 2.6
+  footSpacing: 0.12
+  forwardOffset: 0.05
+  size: 0.28
+  groundLift: 0.015
+  alpha: 0.55
+  normalStrength: 1
+  smoothness: 0.05
+  lifetimeSeconds: 20
+  fadeOutSeconds: 4
+  maxFootprints: 64
+  footstepAudioEnabled: 1
+  footstepVolumeScale: 1
+  footstepMaxDistance: 100
+  runVolumeBoost: 1.25
+  footstepEveryN: 1
+  footstepMinIntervalWalk: 0.15
+  footstepMinIntervalRun: 0.12
+--- !u!114 &4596599763438516565
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6012777212007307105}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f550a9c08c9fbc4bb6081afe671877a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::WorldNpcInteractable
+  def:
+    type: 
+    displayName: 
+    role: merchant
+    prefab: objects/characters/rebel_pilot
+    planet: Tatooine
+    poi: TOSCHE STATION
+    offsetX: 0
+    offsetZ: 0
+    yaw: 0
+    interactionRange: 5
+    scale: 1
+    greeting: 
+--- !u!114 &3282703712803425413
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6012777212007307105}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f1e42433e4c166948a7c00215abcb7bd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CharacterHeadSlot
+  speciesId: 
+  defaultHeadPrefab: {fileID: 1082727520443607398, guid: c51fa5e9bf0afd143b29b4cffad7a5b3, type: 3}
+  attachDefaultOnAwake: 1
+  headBone: {fileID: 0}
+--- !u!1001 &4606511230924638891
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 6305272430968233269}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: 327decec73b42814fa33e5ef514fc215, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 1.5658473
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 327decec73b42814fa33e5ef514fc215, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 1.5658473
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 327decec73b42814fa33e5ef514fc215, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 1.5658473
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 327decec73b42814fa33e5ef514fc215, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 327decec73b42814fa33e5ef514fc215, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 327decec73b42814fa33e5ef514fc215, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 327decec73b42814fa33e5ef514fc215, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 327decec73b42814fa33e5ef514fc215, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 327decec73b42814fa33e5ef514fc215, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 327decec73b42814fa33e5ef514fc215, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 327decec73b42814fa33e5ef514fc215, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 327decec73b42814fa33e5ef514fc215, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 327decec73b42814fa33e5ef514fc215, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 327decec73b42814fa33e5ef514fc215, type: 3}
+      propertyPath: m_Name
+      value: zabrak_explorer_body_male_02
+      objectReference: {fileID: 0}
+    m_RemovedComponents:
+    - {fileID: 5866666021909216657, guid: 327decec73b42814fa33e5ef514fc215, type: 3}
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 327decec73b42814fa33e5ef514fc215, type: 3}
+--- !u!4 &4064257817431846208 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 327decec73b42814fa33e5ef514fc215, type: 3}
+  m_PrefabInstance: {fileID: 4606511230924638891}
+  m_PrefabAsset: {fileID: 0}

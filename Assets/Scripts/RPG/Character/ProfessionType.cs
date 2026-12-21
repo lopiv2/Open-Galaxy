@@ -26,6 +26,22 @@ public class ProfessionType
     public string[] startingWeapons;
     public string startingArmor;
     public ReputationEntry[] startingStanding;
+    // Body prefab for this profession (headless shell with a CharacterHeadSlot
+    // when available). Empty = fall back to the species body.
+    public string bodyPrefabResource;
+    // Optional selectable bodies for this profession (BODY dropdown). The
+    // head still comes from the species, never from the body choice.
+    public BodyOptionType[] bodyOptions;
+}
+
+[Serializable]
+public class BodyOptionType
+{
+    public string id;
+    public string label;
+    public string prefabResource;
+    // Optional: "male"/"female"; empty = valid for any gender.
+    public string gender;
 }
 
 [Serializable]

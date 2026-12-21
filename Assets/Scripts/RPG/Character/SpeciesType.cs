@@ -28,6 +28,20 @@ public class SpeciesType
     // Optional profession -> prefab variants (e.g. twi'lek explorer).
     // "*" profession = wildcard fallback for every profession.
     public ProfessionPrefabType[] professionPrefabs;
+    // Optional interchangeable heads hung from the Head bone at runtime
+    // (e.g. twi'lek). Empty = species body already includes its head.
+    public HeadOptionType[] headOptions;
+}
+
+[Serializable]
+public class HeadOptionType
+{
+    public string id;
+    public string label;
+    // Resources path of the head prefab (root transform = bone-local offset).
+    public string prefabResource;
+    // Optional: "male"/"female"; empty = valid for any gender.
+    public string gender;
 }
 
 [Serializable]

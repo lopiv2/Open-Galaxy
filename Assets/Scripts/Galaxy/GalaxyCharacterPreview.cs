@@ -26,6 +26,7 @@ public class GalaxyCharacterPreview : MonoBehaviour
     private string currentPrefab;
     private readonly List<Material> clonedMaterials = new List<Material>();
     private string appliedColorsKey;
+    private string appliedHeadKey;
     private readonly Dictionary<Camera, int> savedMasks = new Dictionary<Camera, int>();
 
     // Localiza el contenedor persistente bajo el contenido del scroll o lo crea.
@@ -154,6 +155,16 @@ public class GalaxyCharacterPreview : MonoBehaviour
             RebuildModel(prefabResource);
         }
 
+        string headKey = HeadKey(prefabResource);
+
+        if (model != null && appliedHeadKey != headKey)
+        {
+            GalaxyCharacterCreator.ApplySelectedHead(model);
+            FixHeadLayer();
+            appliedHeadKey = headKey;
+            appliedColorsKey = null;
+        }
+
         string colorKey = ColorKey();
 
         if (model != null && appliedColorsKey != colorKey)
@@ -211,6 +222,7 @@ public class GalaxyCharacterPreview : MonoBehaviour
         DestroyClonedMaterials();
         model = null;
         currentPrefab = null;
+        appliedHeadKey = null;
     }
 
     private void BuildRig()
@@ -311,6 +323,30 @@ public class GalaxyCharacterPreview : MonoBehaviour
             + GalaxyCharacterCreator.SelectedClothesColor;
     }
 
+    private static string HeadKey(string prefabResource)
+    {
+        return GalaxyCharacterCreator.SelectedSpeciesId + "|"
+            + GalaxyCharacterCreator.SelectedHeadId + "|"
+            + (prefabResource ?? "");
+    }
+
+    // La cabeza recién intercambiada nace en la capa del prefab: debe pasar
+    // a la capa de preview para que la cámara dedicada la vea.
+    private void FixHeadLayer()
+    {
+        if (model == null)
+        {
+            return;
+        }
+
+        CharacterHeadSlot slot = model.GetComponentInChildren<CharacterHeadSlot>(true);
+
+        if (slot != null && slot.CurrentHead != null)
+        {
+            SetLayerRecursive(slot.CurrentHead.transform, PreviewLayer);
+        }
+    }
+
     private void DestroyClonedMaterials()
     {
         for (int i = 0; i < clonedMaterials.Count; i++)
@@ -370,6 +406,9 @@ public class GalaxyCharacterPreview : MonoBehaviour
         }
 
         model.SetActive(true);
+        GalaxyCharacterCreator.ApplySelectedHead(model);
+        FixHeadLayer();
+        appliedHeadKey = HeadKey(resource);
         GalaxyCharacterCreator.ApplyCharacterColors(model, clonedMaterials);
         appliedColorsKey = ColorKey();
         FrameModel();
